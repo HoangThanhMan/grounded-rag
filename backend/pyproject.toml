@@ -1,6 +1,6 @@
 [project]
 name = "grounded-rag"
-version = "0.2.0"
+version = "1.0.0"
 description = "Vietnamese legal Q&A that cites the clause behind every answer."
 requires-python = ">=3.12"
 dependencies = [

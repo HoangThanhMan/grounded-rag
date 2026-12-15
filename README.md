@@ -216,6 +216,12 @@ These are the results of the first run, at commit `b03a054`:
 |---|---|---|---|
 | 0.98 (59/60) | 0.85 (51/60) | 0.95 (38/40) | 0.02 (1/60) |
 
+Of the 38 refusals, the retrieval floor made 23 before any LLM call. In the
+other 15, the sources cleared the floor and the model itself answered that
+the law does not say. The floor alone is not enough: a cross-encoder finds a
+plausible-looking clause for many questions that have no answer.
+
+With 40 unanswerable questions, one question moves that rate by 2.5 points.
 The method, the scoring rules and their limits are in
 [`eval/README.md`](eval/README.md).
 
@@ -227,11 +233,13 @@ docker compose up -d qdrant
 make dev-api                 # API on :8000 with reload (SQLite)
 make dev-web                 # UI on :5173, proxying /api
 make test                    # backend and frontend tests
-make lint
+make lint                    # ruff check and format check, TypeScript typecheck
+make fmt                     # format the Python code
 ```
 
-CI runs the backend tests on both SQLite and Postgres, and the frontend
-typecheck, tests and build.
+The tests run on the mock provider: no API key, no model weights, no network.
+CI runs the linters, the backend tests on both SQLite and Postgres, and the
+frontend typecheck, tests and build.
 
 ```
 backend/      FastAPI app, Alembic migrations, tests
@@ -246,7 +254,8 @@ scripts/      rebuild the corpus from Công báo
 The app is complete and runs end to end with real models. Work in progress:
 
 - Rerun the evaluation on the current code, which adds chunk context, and
-  compare it with the naive baseline and with the stronger-model cascade.
+  compare it with the naive baseline and with the stronger-model cascade
+  ([what has run so far](eval/README.md#results-in-this-folder)).
 - Follow cross-references between articles, such as "khoản 1 Điều 139 của Bộ
   luật này".
 - Answer questions that compare two versions of a law.

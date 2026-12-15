@@ -156,13 +156,6 @@ async def mark_missing() -> list[str]:
     return missing
 
 
-async def reindex_missing() -> int:
-    missing = await mark_missing()
-    for doc_id in missing:
-        await index_document(doc_id)
-    return len(missing)
-
-
 async def register_corpus(directory: Path) -> list[str]:
     """Add every file of `directory` the library does not know yet, as
     `processing`, and return their ids. Reads front matter only - no model -
@@ -191,15 +184,6 @@ async def register_corpus(directory: Path) -> list[str]:
             fresh.append(doc_id)
         await session.commit()
     return fresh
-
-
-async def seed_corpus(directory: Path) -> int:
-    """Register and index every file of `directory` the library does not
-    know yet. Returns how many it indexed."""
-    fresh = await register_corpus(directory)
-    for doc_id in fresh:
-        await index_document(doc_id)
-    return len(fresh)
 
 
 async def requeue_interrupted() -> list[str]:

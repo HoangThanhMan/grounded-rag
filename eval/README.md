@@ -31,6 +31,19 @@ make eval                    # needs an LLM key in .env; resumable
 Each answer, its sources and its scores are in `results/<system>.jsonl`;
 `python -m eval.report` rebuilds the table in `results/summary.md`.
 
+To measure the cascade, set `LLM_ESCALATION` in `.env` and run the app under
+another name: `python -m eval.run --system app --name app_cascade`.
+
+## Results in this folder
+
+| File | Code | State |
+|---|---|---|
+| `app_v1.jsonl`, `app_v1_hard.jsonl` | `b03a054`, before chunk context | Complete: 100 + 15 |
+| `app.jsonl` | current, with chunk context | Partial: the first 44 answerable questions |
+| `naive`, `app_cascade` | | Not run yet |
+
+The README table comes from `app_v1.jsonl`.
+
 ## Hard questions
 
 Fifteen more, in their own `hard` split so the 100-question sample never

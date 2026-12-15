@@ -101,12 +101,9 @@ class RetrievalOptions(BaseModel):
     rerank_candidates: int = 20  # fused list is cut here before the cross-encoder
     top_n: int = 5
     # Below this rerank score a source is dropped; no source left means no
-    # LLM call. None = no floor.
-    min_score: float | None = 0.30
-
-
-def retrieval_options() -> RetrievalOptions:
-    return RetrievalOptions(min_score=settings.retrieval_min_score)
+    # LLM call. None = no floor. Defaults to RETRIEVAL_MIN_SCORE, so the app
+    # and the evaluation's "app" system read the same floor.
+    min_score: float | None = Field(default_factory=lambda: settings.retrieval_min_score)
 
 
 settings = Settings()

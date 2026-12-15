@@ -1,8 +1,8 @@
-from grounded_rag.config import RetrievalOptions, Settings, retrieval_options
+from grounded_rag.config import RetrievalOptions, Settings
 
 
 def test_the_app_retrieves_with_the_legal_defaults():
-    opts = retrieval_options()
+    opts = RetrievalOptions()
     assert opts == RetrievalOptions(
         chunker="structural",
         hybrid=True,
@@ -36,4 +36,4 @@ def test_the_floor_is_set_from_the_environment(monkeypatch):
     from grounded_rag import config
 
     monkeypatch.setattr(config.settings, "retrieval_min_score", 0.12)
-    assert retrieval_options().min_score == 0.12
+    assert RetrievalOptions().min_score == 0.12

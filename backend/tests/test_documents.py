@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from grounded_rag import documents as library
 from grounded_rag.api.main import app
 from grounded_rag.db.models import Document
 from grounded_rag.db.session import SessionLocal
@@ -30,6 +31,21 @@ def _upload(name: str = "Bộ luật Lao động 2019.md", body: bytes | None = 
 
 def _get(doc_id: str) -> dict:
     return next(d for d in client.get("/api/documents").json() if d["id"] == doc_id)
+
+
+async def _seed(directory: Path) -> int:
+    """What startup does, inline: register the new files, then index them."""
+    fresh = await library.register_corpus(directory)
+    for doc_id in fresh:
+        await library.index_document(doc_id)
+    return len(fresh)
+
+
+async def _reindex_missing() -> int:
+    missing = await library.mark_missing()
+    for doc_id in missing:
+        await library.index_document(doc_id)
+    return len(missing)
 
 
 def _indexed(doc_id: str) -> int:
@@ -202,10 +218,9 @@ def test_an_interrupted_document_without_its_file_is_failed():
 
 
 def test_seed_corpus_indexes_new_files_once():
-    from grounded_rag.documents import seed_corpus
 
-    assert asyncio.run(seed_corpus(Path("data/sample_corpus"))) in (0, 1)
-    assert asyncio.run(seed_corpus(Path("data/sample_corpus"))) == 0
+    assert asyncio.run(_seed(Path("data/sample_corpus"))) in (0, 1)
+    assert asyncio.run(_seed(Path("data/sample_corpus"))) == 0
     assert _get("bo_luat_lao_dong_2019")["status"] == "ready"
 
 
@@ -222,20 +237,18 @@ def _law(tmp_path: Path, name: str, clauses: int = 3) -> Path:
 def test_reindex_missing_restores_a_ready_document_whose_chunks_are_gone(tmp_path):
     """The mock store lives in the process: after a restart the library still
     says ready, the index is empty."""
-    from grounded_rag.documents import reindex_missing, seed_corpus
 
     _law(tmp_path, "luat_mat_index.md")
-    asyncio.run(seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     assert _get("luat_mat_index")["status"] == "ready"
     get_store().delete_document("luat_mat_index")  # what a restart does
-    assert asyncio.run(reindex_missing()) >= 1
+    assert asyncio.run(_reindex_missing()) >= 1
     assert _indexed("luat_mat_index") == 3
     assert _get("luat_mat_index")["status"] == "ready"
 
 
 def test_seeding_retries_a_corpus_file_that_failed(tmp_path):
     """A first start interrupted mid-index must not leave the law failed for good."""
-    from grounded_rag.documents import reindex_missing
 
     path = _law(tmp_path, "luat_bi_ngat.md")
 
@@ -254,7 +267,7 @@ def test_seeding_retries_a_corpus_file_that_failed(tmp_path):
             await s.commit()
 
     asyncio.run(interrupted())
-    asyncio.run(reindex_missing())
+    asyncio.run(_reindex_missing())
     assert _get("luat_bi_ngat")["status"] == "ready"
 
 
@@ -272,7 +285,7 @@ def test_indexing_hands_the_model_pool_back_between_batches(tmp_path, monkeypatc
 
     monkeypatch.setattr(documents, "run_model", counting)
     _law(tmp_path, "luat_dai.md", clauses=documents.INDEX_BATCH * 2 + 1)
-    asyncio.run(documents.seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     assert _get("luat_dai")["chunks"] == documents.INDEX_BATCH * 2 + 1
     assert len(calls) >= 3
 
@@ -294,10 +307,10 @@ def test_cannot_reupload_a_document_that_is_being_indexed():
 def test_startup_marks_unindexed_documents_before_any_model_loads(tmp_path):
     """Loading a model takes minutes on a first start; until the index holds
     a document, the library must not call it ready."""
-    from grounded_rag.documents import mark_missing, seed_corpus
+    from grounded_rag.documents import mark_missing
 
     _law(tmp_path, "luat_cho_index.md")
-    asyncio.run(seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     get_store().delete_document("luat_cho_index")
     assert "luat_cho_index" in asyncio.run(mark_missing())
     assert _get("luat_cho_index")["status"] == "processing"
@@ -328,7 +341,7 @@ def test_a_failed_index_leaves_no_partial_chunks(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "upsert", flaky)
     _law(tmp_path, "luat_dut_giua.md", clauses=documents.INDEX_BATCH * 2 + 1)
-    asyncio.run(documents.seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     doc = _get("luat_dut_giua")
     assert doc["status"] == "failed"
     assert _indexed("luat_dut_giua") == 0
@@ -363,10 +376,10 @@ def test_an_index_cut_off_by_a_restart_is_redone(tmp_path):
 
 
 def test_a_deleted_seed_law_stays_deleted_after_a_restart(tmp_path):
-    from grounded_rag.documents import mark_missing, register_corpus, seed_corpus
+    from grounded_rag.documents import mark_missing, register_corpus
 
     _law(tmp_path, "luat_da_xoa.md")
-    asyncio.run(seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     assert client.delete("/api/documents/luat_da_xoa", headers=ADMIN).status_code == 204
     assert (tmp_path / "luat_da_xoa.md").exists()  # the corpus file is not the app's
     assert asyncio.run(register_corpus(tmp_path)) == []
@@ -470,7 +483,7 @@ def test_chunks_of_a_deleted_document_are_purged_at_startup(tmp_path):
     from grounded_rag import documents
 
     _law(tmp_path, "luat_ma.md")
-    asyncio.run(documents.seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     assert client.delete("/api/documents/luat_ma", headers=ADMIN).status_code == 204
     get_store().upsert(
         documents.chunk_file(tmp_path / "luat_ma.md", "luat_ma", documents.DocMeta())
@@ -487,7 +500,7 @@ def test_only_the_apps_own_errors_are_shown_publicly(tmp_path, monkeypatch):
 
     monkeypatch.setattr(documents, "chunk_file", library_bug)
     _law(tmp_path, "luat_loi_thu_vien.md")
-    asyncio.run(documents.seed_corpus(tmp_path))
+    asyncio.run(_seed(tmp_path))
     assert _get("luat_loi_thu_vien")["error"] == "indexing failed, see the server log"
 
 

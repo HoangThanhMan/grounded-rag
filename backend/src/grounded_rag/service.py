@@ -22,7 +22,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from grounded_rag.compute import run_model
-from grounded_rag.config import RetrievalOptions, retrieval_options, settings
+from grounded_rag.config import RetrievalOptions, settings
 from grounded_rag.generation.citation import finalize
 from grounded_rag.generation.llm_client import (
     LLMClient,
@@ -87,7 +87,7 @@ async def answer_stream(
     """`as_of` is the day the law is read on: regulations not in force that
     day are never retrieved. Defaults to today."""
     started = time.perf_counter()
-    options = options or retrieval_options()
+    options = options or RetrievalOptions()
     llm = get_llm_client()
 
     with collect_steps() as steps:
