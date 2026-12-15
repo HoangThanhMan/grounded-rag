@@ -155,9 +155,9 @@ def _pieces(body: str, budget: int) -> list[str]:
 
 @dataclass
 class _Article:
-    label: str                      # "Điều 35"
-    title: str                      # "Quyền đơn phương chấm dứt ..."
-    chapter: str | None             # "Chương III"
+    label: str  # "Điều 35"
+    title: str  # "Quyền đơn phương chấm dứt ..."
+    chapter: str | None  # "Chương III"
     headings: tuple[str, ...] = ()  # ("Chương III. Hợp đồng lao động", "Mục 1. ...")
     lines: list[str] = field(default_factory=list)
 

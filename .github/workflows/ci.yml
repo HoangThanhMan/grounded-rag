@@ -33,7 +33,9 @@ jobs:
           pip install --no-deps -e backend
           pip install pytest pytest-asyncio ruff
       - name: Lint
-        run: ruff check backend/src backend/tests backend/alembic eval
+        run: |
+          ruff check backend/src backend/tests backend/alembic eval scripts
+          ruff format --check backend/src backend/tests backend/alembic eval scripts
       - name: Tests (SQLite)
         run: pytest -q backend/tests
       # The schema built by the migrations, with the column limits SQLite ignores

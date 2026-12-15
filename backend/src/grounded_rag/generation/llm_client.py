@@ -47,7 +47,7 @@ class LLMResponse:
     # models spend output tokens on reasoning first, so this happens with
     # budgets that look generous - and a cut-off sentence has no citation.
     truncated: bool = False
-    model: str = ""                 # which model answered, behind a failover chain
+    model: str = ""  # which model answered, behind a failover chain
 
 
 class LLMClient(Protocol):
@@ -182,7 +182,7 @@ class OpenAICompatClient:
         for attempt in range(self.retries + 1):
             if attempt:
                 await _sleep(wait)
-            out.finish_reason = None    # what an earlier attempt said does not count
+            out.finish_reason = None  # what an earlier attempt said does not count
             try:
                 async with self._http.get().stream(
                     "POST", self.url, json=body, headers=self.headers

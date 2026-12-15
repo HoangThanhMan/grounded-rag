@@ -28,7 +28,7 @@ SUPPORTED = {".md", ".txt", ".pdf"}
 
 @dataclass
 class Document:
-    doc_id: str                     # the filename stem
+    doc_id: str  # the filename stem
     text: str
     meta: DocMeta = field(default_factory=DocMeta)
 

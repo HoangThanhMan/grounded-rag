@@ -85,8 +85,13 @@ def score(case: dict[str, Any], answer: Answer, gold: dict[str, str]) -> dict[st
     refused = answer.status is not AnswerStatus.ANSWERED
     if not case["answerable"]:
         return {
-            "hit_at_5": None, "correct": None, "false_refusal": None, "correct_refusal": refused,
-            "all_gold_retrieved": None, "complete": None, "cites_wrong_scheme": None,
+            "hit_at_5": None,
+            "correct": None,
+            "false_refusal": None,
+            "correct_refusal": refused,
+            "all_gold_retrieved": None,
+            "complete": None,
+            "cites_wrong_scheme": None,
         }
     refs = case["gold_chunks"]
     top = answer.sources[:5]
@@ -161,8 +166,11 @@ def main() -> None:
     try:
         added = asyncio.run(run(args.system, cases, out, args.as_of, gold_text(CORPUS)))
     except LLMUnavailable as e:
-        print(f"stopped: {e}\nThe provider is unavailable or the quota is spent; "
-              "run the same command again later to continue.", file=sys.stderr)
+        print(
+            f"stopped: {e}\nThe provider is unavailable or the quota is spent; "
+            "run the same command again later to continue.",
+            file=sys.stderr,
+        )
         sys.exit(2)
     print(f"[{args.system}] {added} new, {len(cases)} in the set -> {out}")
 

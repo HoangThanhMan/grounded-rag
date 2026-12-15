@@ -23,14 +23,25 @@ NOTICE_CASE = {
     "gold_chunks": ["bo_luat_lao_dong_2019:Điều 35:1"],
     "type": "answerable",
 }
-UNANSWERABLE = {"id": "t2", "question": "Thuế thu nhập cá nhân?", "answerable": False,
-                "gold_answer": None, "gold_chunks": [], "type": "unanswerable_out_of_scope"}
+UNANSWERABLE = {
+    "id": "t2",
+    "question": "Thuế thu nhập cá nhân?",
+    "answerable": False,
+    "gold_answer": None,
+    "gold_chunks": [],
+    "type": "unanswerable_out_of_scope",
+}
 
 
 def _answer(text: str, cited_ref: str, status=AnswerStatus.ANSWERED) -> Answer:
     article, clause = cited_ref.split(":")[1:]
-    chunk = Chunk(chunk_id="x", doc_id="bo_luat_lao_dong_2019", text=GOLD.get(cited_ref, "..."),
-                  article=article, clause=f"Khoản {clause}")
+    chunk = Chunk(
+        chunk_id="x",
+        doc_id="bo_luat_lao_dong_2019",
+        text=GOLD.get(cited_ref, "..."),
+        article=article,
+        clause=f"Khoản {clause}",
+    )
     src = RetrievedChunk(chunk=chunk, score=0.9, label="C1")
     citations = ["C1"] if status is AnswerStatus.ANSWERED else []
     return Answer(answer=text, status=status, sources=[src], citations=citations)
@@ -60,15 +71,24 @@ def test_score_correct_needs_the_gold_clause_and_the_numbers():
 
 
 def test_refusal_scores():
-    refused = _answer("Không tìm thấy thông tin này trong tài liệu.",
-                      "bo_luat_lao_dong_2019:Điều 35:1", AnswerStatus.ABSTAINED)
+    refused = _answer(
+        "Không tìm thấy thông tin này trong tài liệu.",
+        "bo_luat_lao_dong_2019:Điều 35:1",
+        AnswerStatus.ABSTAINED,
+    )
     on_answerable = score(NOTICE_CASE, refused, GOLD)
     assert (on_answerable["false_refusal"], on_answerable["correct"]) == (True, False)
     assert on_answerable["correct_refusal"] is None
     on_unanswerable = score(UNANSWERABLE, refused, GOLD)
-    assert on_unanswerable == {"hit_at_5": None, "correct": None, "false_refusal": None,
-                               "correct_refusal": True, "all_gold_retrieved": None,
-                               "complete": None, "cites_wrong_scheme": None}
+    assert on_unanswerable == {
+        "hit_at_5": None,
+        "correct": None,
+        "false_refusal": None,
+        "correct_refusal": True,
+        "all_gold_retrieved": None,
+        "complete": None,
+        "cites_wrong_scheme": None,
+    }
 
 
 def _cited(text: str, *refs: str) -> Answer:
@@ -76,11 +96,20 @@ def _cited(text: str, *refs: str) -> Answer:
     sources = []
     for i, ref in enumerate(refs):
         article, clause = ref.split(":")[1:]
-        chunk = Chunk(chunk_id=f"x{i}", doc_id="bo_luat_lao_dong_2019", text=GOLD[ref],
-                      article=article, clause=f"Khoản {clause}")
+        chunk = Chunk(
+            chunk_id=f"x{i}",
+            doc_id="bo_luat_lao_dong_2019",
+            text=GOLD[ref],
+            article=article,
+            clause=f"Khoản {clause}",
+        )
         sources.append(RetrievedChunk(chunk=chunk, score=0.9, label=f"C{i + 1}"))
-    return Answer(answer=text, status=AnswerStatus.ANSWERED, sources=sources,
-                  citations=[s.label for s in sources])
+    return Answer(
+        answer=text,
+        status=AnswerStatus.ANSWERED,
+        sources=sources,
+        citations=[s.label for s in sources],
+    )
 
 
 BOTH_SIDES = {
@@ -95,9 +124,12 @@ BOTH_SIDES = {
 
 def test_a_complete_answer_cites_every_gold_clause():
     half = _cited("Ít nhất 45 ngày, 12 ngày phép [C1].", "bo_luat_lao_dong_2019:Điều 35:1")
-    whole = _cited("Ít nhất 45 ngày [C1], 12 ngày phép [C2].",
-                   "bo_luat_lao_dong_2019:Điều 35:1", "bo_luat_lao_dong_2019:Điều 113:1")
-    assert score(BOTH_SIDES, half, GOLD)["correct"] is True      # one gold clause is enough
+    whole = _cited(
+        "Ít nhất 45 ngày [C1], 12 ngày phép [C2].",
+        "bo_luat_lao_dong_2019:Điều 35:1",
+        "bo_luat_lao_dong_2019:Điều 113:1",
+    )
+    assert score(BOTH_SIDES, half, GOLD)["correct"] is True  # one gold clause is enough
     assert score(BOTH_SIDES, half, GOLD)["complete"] is False
     assert score(BOTH_SIDES, half, GOLD)["all_gold_retrieved"] is False
     assert score(BOTH_SIDES, whole, GOLD)["complete"] is True
@@ -105,10 +137,16 @@ def test_a_complete_answer_cites_every_gold_clause():
 
 
 def test_citing_a_clause_of_the_wrong_scheme_is_counted():
-    trap = {**NOTICE_CASE, "type": "scheme_trap",
-            "trap_chunks": ["bo_luat_lao_dong_2019:Điều 105:1"]}
-    fell = _cited("Ít nhất 45 ngày [C1][C2].", "bo_luat_lao_dong_2019:Điều 35:1",
-                  "bo_luat_lao_dong_2019:Điều 105:1")
+    trap = {
+        **NOTICE_CASE,
+        "type": "scheme_trap",
+        "trap_chunks": ["bo_luat_lao_dong_2019:Điều 105:1"],
+    }
+    fell = _cited(
+        "Ít nhất 45 ngày [C1][C2].",
+        "bo_luat_lao_dong_2019:Điều 35:1",
+        "bo_luat_lao_dong_2019:Điều 105:1",
+    )
     kept_clear = _cited("Ít nhất 45 ngày [C1].", "bo_luat_lao_dong_2019:Điều 35:1")
     assert score(trap, fell, GOLD)["cites_wrong_scheme"] is True
     assert score(trap, kept_clear, GOLD)["cites_wrong_scheme"] is False
@@ -155,8 +193,9 @@ def test_run_resumes(tmp_path):
     asyncio.run(run("app", cases, out, date(2026, 10, 28), GOLD))
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     assert [r["id"] for r in rows] == ["t1", "t2", "t3"]
-    assert {"status", "answer", "sources", "correct", "hit_at_5", "model",
-            "escalated"} <= rows[0].keys()
+    assert {"status", "answer", "sources", "correct", "hit_at_5", "model", "escalated"} <= rows[
+        0
+    ].keys()
 
 
 def test_report_counts_each_column_over_its_own_questions():
@@ -175,34 +214,54 @@ def test_report_counts_each_column_over_its_own_questions():
         ],
     }
     out = table(rows)
-    assert "0.50 (1/2)" in out          # naive hit@5 and correct
-    assert "1.00 (2/2)" in out          # app hit@5 and correct
-    assert "0.00 (0/1)" in out          # naive correct refusal
-    assert out.count("\n|") == 3        # header rule + two systems
+    assert "0.50 (1/2)" in out  # naive hit@5 and correct
+    assert "1.00 (2/2)" in out  # app hit@5 and correct
+    assert "0.00 (0/1)" in out  # naive correct refusal
+    assert out.count("\n|") == 3  # header rule + two systems
 
 
 def test_the_report_says_how_often_a_stronger_model_was_asked():
     from eval.report import escalations
 
-    rows = {"app": [{"escalated": False, "model": "cheap"}],
-            "app_cascade": [{"escalated": True, "model": "strong"},
-                            {"escalated": False, "model": "cheap"}]}
+    rows = {
+        "app": [{"escalated": False, "model": "cheap"}],
+        "app_cascade": [
+            {"escalated": True, "model": "strong"},
+            {"escalated": False, "model": "cheap"},
+        ],
+    }
     assert escalations(rows) == ["app_cascade: 1/2 answers redone by strong"]
 
 
 def test_the_hard_report_breaks_results_down_by_kind():
     from eval.report import hard_table
 
-    rows = {"app": [
-        {"type": "multi_part", "hit_at_5": True, "all_gold_retrieved": False, "correct": True,
-         "complete": False, "false_refusal": False, "cites_wrong_scheme": None},
-        {"type": "scheme_trap", "hit_at_5": True, "all_gold_retrieved": True, "correct": True,
-         "complete": True, "false_refusal": False, "cites_wrong_scheme": True},
-    ]}
+    rows = {
+        "app": [
+            {
+                "type": "multi_part",
+                "hit_at_5": True,
+                "all_gold_retrieved": False,
+                "correct": True,
+                "complete": False,
+                "false_refusal": False,
+                "cites_wrong_scheme": None,
+            },
+            {
+                "type": "scheme_trap",
+                "hit_at_5": True,
+                "all_gold_retrieved": True,
+                "correct": True,
+                "complete": True,
+                "false_refusal": False,
+                "cites_wrong_scheme": True,
+            },
+        ]
+    }
     out = hard_table(rows)
     assert "multi_part (1)" in out and "scheme_trap (1)" in out
     assert "1.00 (1/1)" in out and "0.00 (0/1)" in out
-    assert "–" in out                   # no trap in the multi-part row
+    assert "–" in out  # no trap in the multi-part row
 
 
 def test_a_window_that_holds_part_of_a_long_clause_matches_it():
@@ -220,6 +279,11 @@ def test_a_window_that_holds_part_of_a_long_clause_matches_it():
 def test_matching_ignores_the_ref_and_reads_the_text():
     from eval.gold import matches
 
-    wrong_text = Chunk(chunk_id="x", doc_id="bo_luat_lao_dong_2019", text="Điều 35\nkhác hẳn",
-                       article="Điều 35", clause="Khoản 1")
+    wrong_text = Chunk(
+        chunk_id="x",
+        doc_id="bo_luat_lao_dong_2019",
+        text="Điều 35\nkhác hẳn",
+        article="Điều 35",
+        clause="Khoản 1",
+    )
     assert not matches(wrong_text, "bo_luat_lao_dong_2019:Điều 35:1", GOLD)

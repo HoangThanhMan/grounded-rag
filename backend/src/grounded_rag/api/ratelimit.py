@@ -27,9 +27,9 @@ class TokenBucketLimiter:
 
     def __init__(self, rate_per_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
         self.capacity = float(rate_per_minute)
-        self.refill = rate_per_minute / 60.0        # tokens per second
+        self.refill = rate_per_minute / 60.0  # tokens per second
         self.clock = clock
-        self._buckets: dict[str, tuple[float, float]] = {}   # key -> (tokens, at)
+        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, at)
 
     def check(self, key: str) -> float | None:
         """None when the request may go ahead, else seconds until it may."""
@@ -50,7 +50,8 @@ class TokenBucketLimiter:
             # new one, so its entry can go.
             now = self.clock()
             self._buckets = {
-                k: (t, a) for k, (t, a) in self._buckets.items()
+                k: (t, a)
+                for k, (t, a) in self._buckets.items()
                 if t + (now - a) * self.refill < self.capacity
             }
         self._buckets[key] = state

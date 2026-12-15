@@ -49,9 +49,7 @@ class RequestContext:
             if message["type"] == "http.response.start":
                 status, response_started = message["status"], True
                 message.setdefault("headers", [])
-                message["headers"] = [
-                    *message["headers"], (b"x-request-id", rid.encode("latin-1"))
-                ]
+                message["headers"] = [*message["headers"], (b"x-request-id", rid.encode("latin-1"))]
             await send(message)
 
         try:
@@ -59,23 +57,37 @@ class RequestContext:
         except Exception:
             log.exception("unhandled error")
             if response_started:
-                raise       # headers are out; nothing left to do but drop the connection
-            body = json.dumps({"error": {
-                "code": "internal", "message": "internal server error", "request_id": rid,
-            }}).encode()
-            await send_with_id({
-                "type": "http.response.start",
-                "status": 500,
-                "headers": [(b"content-type", b"application/json"),
-                            (b"content-length", str(len(body)).encode())],
-            })
+                raise  # headers are out; nothing left to do but drop the connection
+            body = json.dumps(
+                {
+                    "error": {
+                        "code": "internal",
+                        "message": "internal server error",
+                        "request_id": rid,
+                    }
+                }
+            ).encode()
+            await send_with_id(
+                {
+                    "type": "http.response.start",
+                    "status": 500,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode()),
+                    ],
+                }
+            )
             await send_with_id({"type": "http.response.body", "body": body})
         finally:
-            log.info(json.dumps({
-                "request_id": rid,
-                "method": scope["method"],
-                "path": scope["path"],
-                "status": status,
-                "ms": int((time.perf_counter() - started) * 1000),
-            }))
+            log.info(
+                json.dumps(
+                    {
+                        "request_id": rid,
+                        "method": scope["method"],
+                        "path": scope["path"],
+                        "status": status,
+                        "ms": int((time.perf_counter() - started) * 1000),
+                    }
+                )
+            )
             _request_id.reset(token)

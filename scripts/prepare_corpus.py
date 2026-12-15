@@ -56,9 +56,9 @@ DOCUMENTS = {
 }
 
 _DROP = [
-    re.compile(r"^CÔNG BÁO/Số\b"),                                # running header
-    re.compile(r"^\d{1,3}$"),                                     # page number
-    re.compile(r"^(Người ký|Email|Cơ quan|Thời gian ký)\s*:"),     # e-signature stamp
+    re.compile(r"^CÔNG BÁO/Số\b"),  # running header
+    re.compile(r"^\d{1,3}$"),  # page number
+    re.compile(r"^(Người ký|Email|Cơ quan|Thời gian ký)\s*:"),  # e-signature stamp
 ]
 HEADING = re.compile(r"^(Chương\s+[IVXLC]+|Mục\s+\d+)\b")
 ARTICLE = re.compile(r"^Điều\s+\d+[a-z]?\.")

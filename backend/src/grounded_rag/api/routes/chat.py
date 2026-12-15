@@ -63,11 +63,15 @@ async def chat(req: ChatRequest, session: Session, owner: Owner) -> StreamingRes
         try:
             async for event in answer_stream(req.question, history=history, as_of=req.as_of):
                 if isinstance(event, SourcesEvent):
-                    yield _sse("sources", {
-                        "standalone_question": event.standalone_question,
-                        "sources": [SourceOut.of(s).model_dump(mode="json")
-                                    for s in event.sources],
-                    })
+                    yield _sse(
+                        "sources",
+                        {
+                            "standalone_question": event.standalone_question,
+                            "sources": [
+                                SourceOut.of(s).model_dump(mode="json") for s in event.sources
+                            ],
+                        },
+                    )
                 elif isinstance(event, TokenEvent):
                     yield _sse("token", {"text": event.text})
                 elif isinstance(event, RetryEvent):
@@ -78,15 +82,21 @@ async def chat(req: ChatRequest, session: Session, owner: Owner) -> StreamingRes
         except LLMUnavailable as e:
             # headers are already sent, so the 503 travels as an event
             log.warning("LLM unavailable mid-request: %s", e)
-            yield _sse("error", {"code": "llm_unavailable",
-                                 "message": "the language model is unavailable, try again"})
+            yield _sse(
+                "error",
+                {
+                    "code": "llm_unavailable",
+                    "message": "the language model is unavailable, try again",
+                },
+            )
         except Exception:
             log.exception("chat stream failed")
             yield _sse("error", {"code": "internal", "message": "internal server error"})
 
     # X-Accel-Buffering: nginx would otherwise hold the tokens back
     return StreamingResponse(
-        events(), media_type="text/event-stream",
+        events(),
+        media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 

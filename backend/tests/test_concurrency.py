@@ -32,7 +32,7 @@ async def test_the_event_loop_stays_free_while_questions_wait_on_the_models(monk
     monkeypatch.setattr(search_module, "get_reranker", lambda: SlowReranker())
 
     async def probe() -> float:
-        await asyncio.sleep(0.05)       # due while the three are in the reranker
+        await asyncio.sleep(0.05)  # due while the three are in the reranker
         # Measured from when it was due, not from when it got to run: a
         # blocked loop delays the start of this coroutine too.
         return time.perf_counter() - started - 0.05

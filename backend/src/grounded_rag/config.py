@@ -94,11 +94,11 @@ class RetrievalOptions(BaseModel):
     legal-specific parts off."""
 
     chunker: Literal["recursive", "structural"] = "structural"
-    hybrid: bool = True             # dense + BM25; false = dense only
+    hybrid: bool = True  # dense + BM25; false = dense only
     rerank: bool = True
     top_k_dense: int = 20
     top_k_sparse: int = 20
-    rerank_candidates: int = 20     # fused list is cut here before the cross-encoder
+    rerank_candidates: int = 20  # fused list is cut here before the cross-encoder
     top_n: int = 5
     # Below this rerank score a source is dropped; no source left means no
     # LLM call. None = no floor.

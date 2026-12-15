@@ -38,12 +38,15 @@ test:
 	$(PY) -m pytest -q backend/tests
 	cd frontend && npm test
 
+PY_SRC := backend/src backend/tests backend/alembic eval scripts
+
 lint:
-	$(PY) -m ruff check backend/src backend/tests backend/alembic eval
+	$(PY) -m ruff check $(PY_SRC)
+	$(PY) -m ruff format --check $(PY_SRC)
 	cd frontend && npm run typecheck
 
 fmt:
-	$(PY) -m ruff format backend/src backend/tests eval
+	$(PY) -m ruff format $(PY_SRC)
 
 ingest:       ## both indexes the evaluation needs, from data/corpus
 	$(PY) -m grounded_rag.ingest.pipeline --source data/corpus --chunker structural

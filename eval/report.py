@@ -1,6 +1,6 @@
 """The results tables, from eval/results/<system>.jsonl and <system>_hard.jsonl:
 
-    python -m eval.report > eval/results/summary.md
+python -m eval.report > eval/results/summary.md
 """
 
 from __future__ import annotations

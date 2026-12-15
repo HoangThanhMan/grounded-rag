@@ -21,7 +21,9 @@ client = TestClient(app)
 def _upload(name: str = "Bộ luật Lao động 2019.md", body: bytes | None = None, **form):
     content = SAMPLE.read_bytes() if body is None else body
     return client.post(
-        "/api/documents", files={"file": (name, content, "text/markdown")}, data=form,
+        "/api/documents",
+        files={"file": (name, content, "text/markdown")},
+        data=form,
         headers=ADMIN,
     )
 
@@ -54,7 +56,7 @@ def test_upload_indexes_in_background():
     doc = _get("bo_luat_lao_dong_2019")
     assert doc["status"] == "ready"
     assert doc["chunks"] > 0
-    assert doc["title"] == "Bộ luật Lao động 2019 (trích)"   # from the front matter
+    assert doc["title"] == "Bộ luật Lao động 2019 (trích)"  # from the front matter
     assert doc["effective_date"] == "2021-01-01"
 
 
@@ -84,9 +86,12 @@ def test_a_failed_reupload_leaves_no_old_chunks_behind():
 def test_malformed_front_matter_is_400_and_keeps_the_previous_file():
     _upload("Giữ nguyên.md", "---\ntitle: Tot\n---\nĐiều 1. A\n1. Khoản một.\n".encode())
     from grounded_rag.config import settings
+
     saved = (settings.upload_dir / "giu_nguyen.md").read_bytes()
-    for bad in ("---\neffective_date: hom qua\n---\nĐiều 1. A\n".encode(),
-                "---\ntitle: [chua dong\n---\nĐiều 1. A\n".encode()):
+    for bad in (
+        "---\neffective_date: hom qua\n---\nĐiều 1. A\n".encode(),
+        "---\ntitle: [chua dong\n---\nĐiều 1. A\n".encode(),
+    ):
         r = _upload("Giữ nguyên.md", bad)
         assert r.status_code == 400, r.text
         assert r.json()["error"]["code"] == "bad_request"
@@ -125,8 +130,11 @@ def test_deleting_a_document_while_it_is_indexed_leaves_no_orphans(monkeypatch):
 def test_cannot_delete_a_document_that_is_being_indexed():
     async def processing() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="dang_chay", title="x", filename="x.md", path="x.md",
-                           status="processing"))
+            s.add(
+                Document(
+                    id="dang_chay", title="x", filename="x.md", path="x.md", status="processing"
+                )
+            )
             await s.commit()
 
     asyncio.run(processing())
@@ -173,8 +181,15 @@ def test_delete_removes_from_store_and_db():
 def test_an_interrupted_document_without_its_file_is_failed():
     async def scenario() -> tuple[list[str], Document | None]:
         async with SessionLocal() as s:
-            s.add(Document(id="dang_do", title="Dang do", filename="x.md", path="khong/co.md",
-                           status="processing"))
+            s.add(
+                Document(
+                    id="dang_do",
+                    title="Dang do",
+                    filename="x.md",
+                    path="khong/co.md",
+                    status="processing",
+                )
+            )
             await s.commit()
         ids = await requeue_interrupted()
         async with SessionLocal() as s:
@@ -197,8 +212,10 @@ def test_seed_corpus_indexes_new_files_once():
 def _law(tmp_path: Path, name: str, clauses: int = 3) -> Path:
     body = "\n".join(f"{i}. Khoản số {i} quy định nội dung thứ {i}." for i in range(1, clauses + 1))
     path = tmp_path / name
-    path.write_text(f"---\ntitle: {name}\neffective_date: 2020-01-01\n---\n"
-                    f"Điều 1. Phạm vi\n{body}\n", encoding="utf-8")
+    path.write_text(
+        f"---\ntitle: {name}\neffective_date: 2020-01-01\n---\nĐiều 1. Phạm vi\n{body}\n",
+        encoding="utf-8",
+    )
     return path
 
 
@@ -210,7 +227,7 @@ def test_reindex_missing_restores_a_ready_document_whose_chunks_are_gone(tmp_pat
     _law(tmp_path, "luat_mat_index.md")
     asyncio.run(seed_corpus(tmp_path))
     assert _get("luat_mat_index")["status"] == "ready"
-    get_store().delete_document("luat_mat_index")          # what a restart does
+    get_store().delete_document("luat_mat_index")  # what a restart does
     assert asyncio.run(reindex_missing()) >= 1
     assert _indexed("luat_mat_index") == 3
     assert _get("luat_mat_index")["status"] == "ready"
@@ -224,8 +241,16 @@ def test_seeding_retries_a_corpus_file_that_failed(tmp_path):
 
     async def interrupted() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="luat_bi_ngat", title="x", filename=path.name, path=str(path),
-                           status="failed", error="interrupted by a restart"))
+            s.add(
+                Document(
+                    id="luat_bi_ngat",
+                    title="x",
+                    filename=path.name,
+                    path=str(path),
+                    status="failed",
+                    error="interrupted by a restart",
+                )
+            )
             await s.commit()
 
     asyncio.run(interrupted())
@@ -255,8 +280,11 @@ def test_indexing_hands_the_model_pool_back_between_batches(tmp_path, monkeypatc
 def test_cannot_reupload_a_document_that_is_being_indexed():
     async def processing() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="dang_chay_lai", title="x", filename="x.md", path="x.md",
-                           status="processing"))
+            s.add(
+                Document(
+                    id="dang_chay_lai", title="x", filename="x.md", path="x.md", status="processing"
+                )
+            )
             await s.commit()
 
     asyncio.run(processing())
@@ -282,7 +310,7 @@ def test_a_first_start_lists_the_corpus_before_any_model_loads(tmp_path):
     assert asyncio.run(register_corpus(tmp_path)) == ["luat_moi_dang_ky"]
     assert _get("luat_moi_dang_ky")["status"] == "processing"
     assert _indexed("luat_moi_dang_ky") == 0
-    assert asyncio.run(register_corpus(tmp_path)) == []      # once
+    assert asyncio.run(register_corpus(tmp_path)) == []  # once
 
 
 def test_a_failed_index_leaves_no_partial_chunks(tmp_path, monkeypatch):
@@ -304,7 +332,7 @@ def test_a_failed_index_leaves_no_partial_chunks(tmp_path, monkeypatch):
     doc = _get("luat_dut_giua")
     assert doc["status"] == "failed"
     assert _indexed("luat_dut_giua") == 0
-    assert "qdrant" not in doc["error"]          # internals stay in the log
+    assert "qdrant" not in doc["error"]  # internals stay in the log
 
 
 def test_an_index_cut_off_by_a_restart_is_redone(tmp_path):
@@ -312,12 +340,19 @@ def test_an_index_cut_off_by_a_restart_is_redone(tmp_path):
 
     path = _law(tmp_path, "luat_bi_cat.md", clauses=5)
     chunks = documents.chunk_file(path, "luat_bi_cat", documents.DocMeta())
-    get_store().upsert(chunks[:2])                    # what the first batch left
+    get_store().upsert(chunks[:2])  # what the first batch left
 
     async def interrupted() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="luat_bi_cat", title="x", filename=path.name, path=str(path),
-                           status="processing"))
+            s.add(
+                Document(
+                    id="luat_bi_cat",
+                    title="x",
+                    filename=path.name,
+                    path=str(path),
+                    status="processing",
+                )
+            )
             await s.commit()
 
     asyncio.run(interrupted())
@@ -333,7 +368,7 @@ def test_a_deleted_seed_law_stays_deleted_after_a_restart(tmp_path):
     _law(tmp_path, "luat_da_xoa.md")
     asyncio.run(seed_corpus(tmp_path))
     assert client.delete("/api/documents/luat_da_xoa", headers=ADMIN).status_code == 204
-    assert (tmp_path / "luat_da_xoa.md").exists()        # the corpus file is not the app's
+    assert (tmp_path / "luat_da_xoa.md").exists()  # the corpus file is not the app's
     assert asyncio.run(register_corpus(tmp_path)) == []
     assert "luat_da_xoa" not in asyncio.run(mark_missing())
     assert all(d["id"] != "luat_da_xoa" for d in client.get("/api/documents").json())
@@ -350,7 +385,7 @@ def test_a_database_blip_when_recording_the_result_is_retried(tmp_path, monkeypa
 
     def flaky_session():
         opened.append(1)
-        if len(opened) == 2:                      # the session that records the result
+        if len(opened) == 2:  # the session that records the result
             raise ConnectionError("database restarting")
         return real()
 
@@ -366,9 +401,16 @@ def test_a_document_stuck_processing_for_long_can_be_deleted():
 
     async def stuck() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="ket_lau", title="x", filename="x.md", path="x.md",
-                           status="processing",
-                           updated_at=datetime.now(UTC) - timedelta(hours=2)))
+            s.add(
+                Document(
+                    id="ket_lau",
+                    title="x",
+                    filename="x.md",
+                    path="x.md",
+                    status="processing",
+                    updated_at=datetime.now(UTC) - timedelta(hours=2),
+                )
+            )
             await s.commit()
 
     asyncio.run(stuck())
@@ -383,8 +425,15 @@ def test_an_interrupted_document_whose_file_is_gone_leaves_no_chunks(tmp_path):
 
     async def interrupted() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="luat_mat_file", title="x", filename=path.name,
-                           path=str(tmp_path / "da_xoa.md"), status="processing"))
+            s.add(
+                Document(
+                    id="luat_mat_file",
+                    title="x",
+                    filename=path.name,
+                    path=str(tmp_path / "da_xoa.md"),
+                    status="processing",
+                )
+            )
             await s.commit()
 
     asyncio.run(interrupted())
@@ -398,9 +447,16 @@ def test_a_requeued_document_counts_as_busy_again():
 
     async def old_interrupted() -> None:
         async with SessionLocal() as s:
-            s.add(Document(id="cu_bi_ngat", title="x", filename="x.md",
-                           path=str(SAMPLE), status="processing",
-                           updated_at=datetime.now(UTC) - timedelta(hours=3)))
+            s.add(
+                Document(
+                    id="cu_bi_ngat",
+                    title="x",
+                    filename="x.md",
+                    path=str(SAMPLE),
+                    status="processing",
+                    updated_at=datetime.now(UTC) - timedelta(hours=3),
+                )
+            )
             await s.commit()
 
     asyncio.run(old_interrupted())
@@ -416,8 +472,9 @@ def test_chunks_of_a_deleted_document_are_purged_at_startup(tmp_path):
     _law(tmp_path, "luat_ma.md")
     asyncio.run(documents.seed_corpus(tmp_path))
     assert client.delete("/api/documents/luat_ma", headers=ADMIN).status_code == 204
-    get_store().upsert(documents.chunk_file(tmp_path / "luat_ma.md", "luat_ma",
-                                            documents.DocMeta()))
+    get_store().upsert(
+        documents.chunk_file(tmp_path / "luat_ma.md", "luat_ma", documents.DocMeta())
+    )
     asyncio.run(documents.mark_missing())
     assert _indexed("luat_ma") == 0
 

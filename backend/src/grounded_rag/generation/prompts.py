@@ -51,7 +51,4 @@ def build_user_prompt(question: str, sources: list[RetrievedChunk]) -> str:
     documents = "\n\n".join(f"[{s.label}]\n{s.chunk.search_text}" for s in sources)
     # Restated right before the answer slot: qwen2.5:3b followed the system
     # prompt's citation rule in 1 of 4 answers, and in 3 of 4 with this line.
-    return (
-        f"TÀI LIỆU:\n{documents}\n\nCÂU HỎI: {question}\n\n"
-        f"{ANSWER_REMINDER}\n\nTRẢ LỜI:"
-    )
+    return f"TÀI LIỆU:\n{documents}\n\nCÂU HỎI: {question}\n\n{ANSWER_REMINDER}\n\nTRẢ LỜI:"

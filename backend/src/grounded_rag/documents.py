@@ -41,7 +41,7 @@ RECORD_RETRY_S = 1.0
 
 
 def doc_id_for(filename: str) -> str:
-    """"Bộ luật Lao động 2019.md" -> "bo_luat_lao_dong_2019": the id chunks are
+    """ "Bộ luật Lao động 2019.md" -> "bo_luat_lao_dong_2019": the id chunks are
     cited by, so it has to survive URLs, Qdrant payloads and log lines."""
     stem = Path(filename).stem.replace("đ", "d").replace("Đ", "D")
     ascii_ = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()
@@ -113,8 +113,11 @@ async def _record(doc_id: str, chunks: int, error: str | None) -> None:
             log.exception("recording the index of %s failed (attempt %d)", doc_id, attempt + 1)
             if attempt < 2:
                 await asyncio.sleep(RECORD_RETRY_S * (attempt + 1))
-    log.error("gave up recording the index of %s; it stays processing until it is "
-              "re-indexed at the next start", doc_id)
+    log.error(
+        "gave up recording the index of %s; it stays processing until it is "
+        "re-indexed at the next start",
+        doc_id,
+    )
 
 
 async def _index(path: Path, doc_id: str, meta: DocMeta) -> int:
@@ -140,9 +143,7 @@ async def mark_missing() -> list[str]:
         missing = []
         live = select(Document).where(Document.status.not_in(["deleted", "processing"]))
         for doc in (await session.scalars(live)).all():
-            if Path(doc.path).is_file() and not await asyncio.to_thread(
-                store.has_document, doc.id
-            ):
+            if Path(doc.path).is_file() and not await asyncio.to_thread(store.has_document, doc.id):
                 doc.status, doc.error = "processing", None
                 missing.append(doc.id)
         # A deleted document's chunks can come back - `make ingest` does not
@@ -207,9 +208,9 @@ async def requeue_interrupted() -> list[str]:
     without it they are failed."""
     async with SessionLocal() as session:
         requeued = []
-        for doc in (await session.scalars(
-            select(Document).where(Document.status == "processing")
-        )).all():
+        for doc in (
+            await session.scalars(select(Document).where(Document.status == "processing"))
+        ).all():
             if Path(doc.path).is_file():
                 # busy again: no upload or delete may race the re-index
                 doc.updated_at = now()

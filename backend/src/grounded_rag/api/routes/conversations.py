@@ -56,10 +56,17 @@ async def get_conversation(conversation_id: str, session: Session, owner: Owner)
         title=conv.title,
         messages=[
             MessageOut(
-                id=m.id, role=m.role, content=m.content, status=m.status,
-                abstain_reason=m.abstain_reason, sources=m.sources, citations=m.citations,
+                id=m.id,
+                role=m.role,
+                content=m.content,
+                status=m.status,
+                abstain_reason=m.abstain_reason,
+                sources=m.sources,
+                citations=m.citations,
                 feedback=m.feedback.rating if m.feedback else None,
-                model=m.model, escalated=m.escalated, fallback=m.fallback,
+                model=m.model,
+                escalated=m.escalated,
+                fallback=m.fallback,
                 created_at=m.created_at,
             )
             for m in conv.messages
@@ -88,12 +95,17 @@ async def put_feedback(message_id: str, body: FeedbackIn, session: Session, owne
     # no rating and the second insert would break the unique constraint.
     dialect = postgresql if session.bind.dialect.name == "postgresql" else sqlite
     stmt = dialect.insert(Feedback).values(
-        id=new_id(), message_id=message_id, rating=body.rating, comment=body.comment,
+        id=new_id(),
+        message_id=message_id,
+        rating=body.rating,
+        comment=body.comment,
         created_at=now(),
     )
-    await session.execute(stmt.on_conflict_do_update(
-        index_elements=[Feedback.message_id],
-        set_={"rating": body.rating, "comment": body.comment},
-    ))
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[Feedback.message_id],
+            set_={"rating": body.rating, "comment": body.comment},
+        )
+    )
     await session.commit()
     return FeedbackOut(message_id=message_id, rating=body.rating, comment=body.comment)

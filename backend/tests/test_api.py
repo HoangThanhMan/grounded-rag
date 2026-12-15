@@ -71,8 +71,16 @@ def test_chat_streams_meta_sources_tokens_done_and_saves_two_messages():
     src = sources["sources"][0]
     assert src["label"] == "C1"
     assert src["ref"] == "bo_luat_lao_dong_2019:Điều 105:1"
-    assert {"doc_id", "doc_title", "article", "clause", "text", "effective_date",
-            "expiry_date", "score"} <= src.keys()
+    assert {
+        "doc_id",
+        "doc_title",
+        "article",
+        "clause",
+        "text",
+        "effective_date",
+        "expiry_date",
+        "score",
+    } <= src.keys()
     assert done["status"] == "answered"
     assert done["citations"] == ["C1"]
 
@@ -92,7 +100,7 @@ def test_follow_up_uses_the_conversation_history(monkeypatch):
     llm = Scripted(condensed=rewritten)
     monkeypatch.setattr(service, "get_llm_client", lambda: llm)
     events = _chat(question="Còn theo tuần thì sao?", conversation_id=conv_id)
-    assert HOURS in llm.prompts[0]          # the rewrite saw the first question
+    assert HOURS in llm.prompts[0]  # the rewrite saw the first question
     assert events[1][1]["standalone_question"] == rewritten
     conv = client.get(f"/api/conversations/{conv_id}").json()
     assert len(conv["messages"]) == 4
@@ -124,8 +132,9 @@ def test_provider_down_before_stream_is_error_event(monkeypatch):
 
 
 def test_stream_failure_mid_answer_sends_error_and_saves_nothing(monkeypatch):
-    monkeypatch.setattr(service, "get_llm_client",
-                        lambda: Scripted(tokens=("Người ",), fail_after=1))
+    monkeypatch.setattr(
+        service, "get_llm_client", lambda: Scripted(tokens=("Người ",), fail_after=1)
+    )
     events = _chat(question=HOURS)
     kinds = [k for k, _ in events]
     assert "token" in kinds
@@ -138,19 +147,24 @@ def test_stream_failure_mid_answer_sends_error_and_saves_nothing(monkeypatch):
 def test_feedback_upserts_and_404s_on_user_message():
     events = _chat(question=HOURS)
     message_id = events[-1][1]["message_id"]
-    assert client.put(f"/api/messages/{message_id}/feedback",
-                      json={"rating": "up"}).status_code == 200
-    r = client.put(f"/api/messages/{message_id}/feedback",
-                   json={"rating": "down", "comment": "sai điều"})
+    assert (
+        client.put(f"/api/messages/{message_id}/feedback", json={"rating": "up"}).status_code == 200
+    )
+    r = client.put(
+        f"/api/messages/{message_id}/feedback", json={"rating": "down", "comment": "sai điều"}
+    )
     assert r.json()["rating"] == "down"
     conv = client.get(f"/api/conversations/{events[0][1]['conversation_id']}").json()
     assert conv["messages"][1]["feedback"] == "down"
     user_msg = conv["messages"][0]["id"]
-    assert client.put(f"/api/messages/{user_msg}/feedback",
-                      json={"rating": "up"}).status_code == 404
+    assert (
+        client.put(f"/api/messages/{user_msg}/feedback", json={"rating": "up"}).status_code == 404
+    )
     assert client.put("/api/messages/khong-co/feedback", json={"rating": "up"}).status_code == 404
-    assert client.put(f"/api/messages/{message_id}/feedback",
-                      json={"rating": "meh"}).status_code == 422
+    assert (
+        client.put(f"/api/messages/{message_id}/feedback", json={"rating": "meh"}).status_code
+        == 422
+    )
 
 
 def test_conversations_list_newest_first_and_delete():
@@ -164,8 +178,10 @@ def test_conversations_list_newest_first_and_delete():
 
 
 def test_request_id_is_echoed_and_generated():
-    assert client.get("/healthz", headers={"X-Request-ID": "abc-123"}).headers[
-        "x-request-id"] == "abc-123"
+    assert (
+        client.get("/healthz", headers={"X-Request-ID": "abc-123"}).headers["x-request-id"]
+        == "abc-123"
+    )
     generated = client.get("/healthz", headers={"X-Request-ID": "bad id!"}).headers["x-request-id"]
     assert generated != "bad id!" and len(generated) >= 16
 
@@ -207,11 +223,13 @@ def test_a_crash_still_answers_in_the_error_shape_with_the_request_id():
         raise RuntimeError("secret detail")
 
     r = TestClient(crashy, raise_server_exceptions=False).get(
-        "/boom", headers={"X-Request-ID": "crash-1"})
+        "/boom", headers={"X-Request-ID": "crash-1"}
+    )
     assert r.status_code == 500
     assert r.headers["x-request-id"] == "crash-1"
-    assert r.json() == {"error": {"code": "internal", "message": "internal server error",
-                                  "request_id": "crash-1"}}
+    assert r.json() == {
+        "error": {"code": "internal", "message": "internal server error", "request_id": "crash-1"}
+    }
 
 
 def test_conversations_belong_to_the_browser_that_started_them():
@@ -225,8 +243,10 @@ def test_conversations_belong_to_the_browser_that_started_them():
     assert conv not in [c["id"] for c in bob.get("/api/conversations").json()]
     assert bob.get(f"/api/conversations/{conv}").status_code == 404
     assert bob.delete(f"/api/conversations/{conv}").status_code == 404
-    assert bob.post("/api/chat", json={"question": "Còn gì nữa?",
-                                       "conversation_id": conv}).status_code == 404
+    assert (
+        bob.post("/api/chat", json={"question": "Còn gì nữa?", "conversation_id": conv}).status_code
+        == 404
+    )
     assert bob.put(f"/api/messages/{answer}/feedback", json={"rating": "down"}).status_code == 404
     assert alice.get(f"/api/conversations/{conv}").status_code == 200
 
@@ -260,12 +280,17 @@ async def test_two_quick_ratings_do_not_collide():
 
     events = _chat(question=HOURS)
     message_id = events[-1][1]["message_id"]
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
-                                 base_url="http://t", cookies=dict(client.cookies.items())) as c:
-        replies = await asyncio.gather(*(
-            c.put(f"/api/messages/{message_id}/feedback", json={"rating": r})
-            for r in ("up", "down", "up", "down")
-        ))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://t",
+        cookies=dict(client.cookies.items()),
+    ) as c:
+        replies = await asyncio.gather(
+            *(
+                c.put(f"/api/messages/{message_id}/feedback", json={"rating": r})
+                for r in ("up", "down", "up", "down")
+            )
+        )
     assert [r.status_code for r in replies] == [200] * 4
 
 

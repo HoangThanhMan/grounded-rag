@@ -45,8 +45,10 @@ class OwnerCookie:
                 value = f"{COOKIE}={token}; Path=/; Max-Age={YEAR}; HttpOnly; SameSite=Lax"
                 if settings.cookie_secure:
                     value += "; Secure"
-                message["headers"] = [*message.get("headers", []),
-                                      (b"set-cookie", value.encode("latin-1"))]
+                message["headers"] = [
+                    *message.get("headers", []),
+                    (b"set-cookie", value.encode("latin-1")),
+                ]
             await send(message)
 
         await self.app(scope, receive, send_with_cookie)

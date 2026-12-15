@@ -20,8 +20,8 @@ def test_bucket_allows_the_rate_then_asks_to_wait():
     assert limiter.check("1.2.3.4") is None
     wait = limiter.check("1.2.3.4")
     assert wait is not None and 0 < wait <= 30
-    assert limiter.check("5.6.7.8") is None     # another client has its own bucket
-    clock.t += 30                               # 2 per minute: one token back
+    assert limiter.check("5.6.7.8") is None  # another client has its own bucket
+    clock.t += 30  # 2 per minute: one token back
     assert limiter.check("1.2.3.4") is None
 
 
@@ -66,8 +66,12 @@ def test_a_spoofed_first_hop_does_not_buy_a_new_bucket(monkeypatch):
     monkeypatch.setattr(settings, "trust_proxy", True)
     client = TestClient(app)
     body = {"question": "Thời giờ làm việc?"}
-    assert client.post("/api/chat", json=body,
-                       headers={"X-Forwarded-For": "1.1.1.1, 7.7.7.7"}).status_code == 200
+    assert (
+        client.post(
+            "/api/chat", json=body, headers={"X-Forwarded-For": "1.1.1.1, 7.7.7.7"}
+        ).status_code
+        == 200
+    )
     again = client.post("/api/chat", json=body, headers={"X-Forwarded-For": "2.2.2.2, 7.7.7.7"})
     assert again.status_code == 429
 

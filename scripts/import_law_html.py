@@ -100,8 +100,9 @@ def main() -> int:
     ap.add_argument("--issued-by", default="Quốc hội")
     ap.add_argument("--effective", type=date.fromisoformat, required=True)
     ap.add_argument("--expiry", type=date.fromisoformat)
-    ap.add_argument("--note", default="",
-                    help="which articles were checked against the official copy, and how")
+    ap.add_argument(
+        "--note", default="", help="which articles were checked against the official copy, and how"
+    )
     args = ap.parse_args()
 
     raw = httpx.get(args.url, headers={"User-Agent": UA}, follow_redirects=True, timeout=60).text
@@ -109,12 +110,23 @@ def main() -> int:
     problems = check(body, args.articles)
     if problems:
         raise SystemExit("not written:\n  " + "\n  ".join(problems[:20]))
-    meta = {"title": args.title, "number": args.number, "issued_by": args.issued_by,
-            "effective_date": args.effective, "expiry_date": args.expiry,
-            "source": f"{args.url} (full text, third-party copy). {args.note}".strip()}
+    meta = {
+        "title": args.title,
+        "number": args.number,
+        "issued_by": args.issued_by,
+        "effective_date": args.effective,
+        "expiry_date": args.expiry,
+        "source": f"{args.url} (full text, third-party copy). {args.note}".strip(),
+    }
     out = OUT_DIR / f"{args.doc_id}.md"
-    out.write_text("---\n" + yaml.safe_dump(meta, allow_unicode=True, sort_keys=False)
-                   + "---\n" + "\n".join(body) + "\n", encoding="utf-8")
+    out.write_text(
+        "---\n"
+        + yaml.safe_dump(meta, allow_unicode=True, sort_keys=False)
+        + "---\n"
+        + "\n".join(body)
+        + "\n",
+        encoding="utf-8",
+    )
     print(f"{out}: {args.articles} articles, {len(body)} lines")
     return 0
 

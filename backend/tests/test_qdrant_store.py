@@ -59,8 +59,9 @@ def test_reset_drops_the_index(store, chunks):
 
 
 def test_delete_document_removes_only_that_doc(store, chunks):
-    other = [c.model_copy(update={"doc_id": "khac", "chunk_id": f"khac:{c.chunk_id}"})
-             for c in chunks]
+    other = [
+        c.model_copy(update={"doc_id": "khac", "chunk_id": f"khac:{c.chunk_id}"}) for c in chunks
+    ]
     store.upsert(chunks + other)
     store.delete_document("bo_luat_lao_dong_2019")
     left = {c.doc_id for c, _ in store.sparse_search("nghỉ hằng năm", 20)}
@@ -71,14 +72,17 @@ def test_in_memory_store_deletes_a_document_too(chunks):
     from grounded_rag.retrieval.store import InMemoryStore
 
     mem = InMemoryStore(HashEmbedder())
-    other = [c.model_copy(update={"doc_id": "khac", "chunk_id": f"khac:{c.chunk_id}"})
-             for c in chunks]
+    other = [
+        c.model_copy(update={"doc_id": "khac", "chunk_id": f"khac:{c.chunk_id}"}) for c in chunks
+    ]
     mem.upsert(chunks + other)
     mem.delete_document("bo_luat_lao_dong_2019")
     assert {c.doc_id for c, _ in mem.sparse_search("nghỉ hằng năm", 20)} == {"khac"}
     mem.upsert(chunks)  # a re-indexed document comes back
     assert {c.doc_id for c, _ in mem.sparse_search("nghỉ hằng năm", 20)} == {
-        "khac", "bo_luat_lao_dong_2019"}
+        "khac",
+        "bo_luat_lao_dong_2019",
+    }
 
 
 def test_the_default_store_is_the_structural_index():
@@ -90,17 +94,20 @@ def test_the_default_store_is_the_structural_index():
 def test_upsert_in_batches_scores_like_one_upsert_given_the_corpus_length(chunks):
     from grounded_rag.retrieval.lexical import tokenize
 
-    whole = QdrantStore("a", client=qdrant_client.QdrantClient(location=":memory:"),
-                        embedder=HashEmbedder())
-    batched = QdrantStore("b", client=qdrant_client.QdrantClient(location=":memory:"),
-                          embedder=HashEmbedder())
+    whole = QdrantStore(
+        "a", client=qdrant_client.QdrantClient(location=":memory:"), embedder=HashEmbedder()
+    )
+    batched = QdrantStore(
+        "b", client=qdrant_client.QdrantClient(location=":memory:"), embedder=HashEmbedder()
+    )
     whole.upsert(chunks)
     avg = sum(len(tokenize(c.search_text)) for c in chunks) / len(chunks)
     batched.upsert(chunks[:1], avg_len=avg)
     batched.upsert(chunks[1:], avg_len=avg)
     q = "nghỉ hằng năm hưởng nguyên lương"
     assert [round(s, 6) for _, s in whole.sparse_search(q, 5)] == [
-        round(s, 6) for _, s in batched.sparse_search(q, 5)]
+        round(s, 6) for _, s in batched.sparse_search(q, 5)
+    ]
 
 
 def test_an_index_built_by_another_embedding_model_is_a_clear_error(chunks):
@@ -115,8 +122,9 @@ def test_an_index_built_by_another_embedding_model_is_a_clear_error(chunks):
 
 def test_a_clause_is_found_by_words_only_its_chapter_holds(store):
     meta = DocMeta(title="Luật Bảo hiểm xã hội 2024")
-    text = ("Chương VI\nBẢO HIỂM XÃ HỘI TỰ NGUYỆN\n"
-            "Điều 95. Trợ cấp thai sản\n1. Mức 2.000.000 đồng.\n")
+    text = (
+        "Chương VI\nBẢO HIỂM XÃ HỘI TỰ NGUYỆN\nĐiều 95. Trợ cấp thai sản\n1. Mức 2.000.000 đồng.\n"
+    )
     store.upsert(structural_chunk(text, "bhxh", meta=meta))
     assert store.sparse_search("tự nguyện", 1)
 
@@ -129,7 +137,8 @@ def test_a_document_indexed_by_an_older_version_counts_as_missing(store, chunks)
     assert store.has_document("bo_luat_lao_dong_2019")
     old = store.client.scroll("test", limit=1)[0][0]
     store.client.overwrite_payload(
-        "test", payload={k: v for k, v in old.payload.items() if k != "index_version"},
+        "test",
+        payload={k: v for k, v in old.payload.items() if k != "index_version"},
         points=[old.id],
     )
     assert not store.has_document("bo_luat_lao_dong_2019")

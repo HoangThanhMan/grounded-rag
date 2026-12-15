@@ -30,7 +30,7 @@ async def readyz() -> JSONResponse:
 
 
 async def _check(probe) -> str:
-    """"ok" or "unavailable": the reason goes to the log, not to whoever asks -
+    """ "ok" or "unavailable": the reason goes to the log, not to whoever asks -
     it can name hosts and users."""
     try:
         await asyncio.wait_for(probe, timeout=3)

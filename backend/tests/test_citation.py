@@ -34,9 +34,15 @@ def test_only_the_label_sits_inside_brackets():
     from grounded_rag.types import Chunk, RetrievedChunk
 
     src = RetrievedChunk(
-        chunk=Chunk(chunk_id="x", doc_id="d", text="1. Không quá 08 giờ.",
-                    article="Điều 105", clause="Khoản 1"),
-        score=0.9, label="C1",
+        chunk=Chunk(
+            chunk_id="x",
+            doc_id="d",
+            text="1. Không quá 08 giờ.",
+            article="Điều 105",
+            clause="Khoản 1",
+        ),
+        score=0.9,
+        label="C1",
     )
     prompt = build_user_prompt("Bao nhiêu giờ?", [src])
     assert "[C1]\n1. Không quá 08 giờ." in prompt
@@ -52,13 +58,19 @@ def test_the_model_reads_which_law_and_chapter_a_source_is_from():
     from grounded_rag.types import Chunk, RetrievedChunk
 
     src = RetrievedChunk(
-        chunk=Chunk(chunk_id="x", doc_id="d", text="Điều 95. Trợ cấp thai sản\n1. 2.000.000 đồng.",
-                    context="Luật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện"),
-        score=0.9, label="C1",
+        chunk=Chunk(
+            chunk_id="x",
+            doc_id="d",
+            text="Điều 95. Trợ cấp thai sản\n1. 2.000.000 đồng.",
+            context="Luật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện",
+        ),
+        score=0.9,
+        label="C1",
     )
     prompt = build_user_prompt("Trợ cấp thai sản bao nhiêu?", [src])
-    assert ("[C1]\nLuật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện\n"
-            "Điều 95.") in prompt
+    assert (
+        "[C1]\nLuật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện\nĐiều 95."
+    ) in prompt
 
 
 def test_finalize_drops_unknown_labels_and_lists_the_valid_ones():
