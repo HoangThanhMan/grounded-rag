@@ -439,3 +439,63 @@ def test_there_is_no_stronger_model_unless_one_is_configured(monkeypatch):
         assert get_escalation_client().model == "big"
     finally:
         get_escalation_client.cache_clear()
+
+
+# Some servers put a running count on every chunk, others one total on a last
+# chunk that has no choices.
+USAGE_SSE = (
+    'data: {"choices":[{"delta":{"content":"Xong"},"finish_reason":"stop"}],'
+    '"usage":{"prompt_tokens":900,"completion_tokens":1}}\n\n'
+    'data: {"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":40}}\n\n'
+    "data: [DONE]\n\n"
+)
+
+
+@pytest.mark.asyncio
+async def test_a_stream_reports_its_usage():
+    from grounded_rag.types import Usage
+
+    stream = _client(lambda r: httpx.Response(200, text=USAGE_SSE)).stream("s", "u")
+    assert [t async for t in stream] == ["Xong"]
+    assert stream.usage == Usage(prompt_tokens=900, completion_tokens=40)  # the last, not the sum
+
+
+@pytest.mark.asyncio
+async def test_a_stream_without_usage_says_unknown():
+    stream = _model("m", _streaming("Xong")).stream("s", "u")
+    _ = [t async for t in stream]
+    assert stream.usage is None
+
+
+@pytest.mark.asyncio
+async def test_a_reply_without_usage_says_unknown():
+    reply = {"choices": _reply()["choices"]}
+    res = await _client(lambda r: httpx.Response(200, json=reply)).complete("s", "u")
+    assert res.usage is None
+    assert res.tokens == 0
+
+
+@pytest.mark.asyncio
+async def test_stream_usage_is_asked_for_unless_turned_off(monkeypatch):
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, text=USAGE_SSE)
+
+    _ = [t async for t in _client(handler).stream("s", "u")]
+    monkeypatch.setattr(llm_client.settings, "llm_stream_usage", False)
+    _ = [t async for t in _client(handler).stream("s", "u")]
+    assert bodies[0]["stream_options"] == {"include_usage": True}
+    assert "stream_options" not in bodies[1]
+
+
+@pytest.mark.asyncio
+async def test_failover_passes_on_the_usage_of_the_model_that_answered():
+    from grounded_rag.generation.llm_client import FailoverClient
+    from grounded_rag.types import Usage
+
+    spare = _model("spare", lambda r: httpx.Response(200, text=USAGE_SSE))
+    stream = FailoverClient([_model("cheap", _down()), spare]).stream("s", "u")
+    _ = [t async for t in stream]
+    assert stream.usage == Usage(prompt_tokens=900, completion_tokens=40)

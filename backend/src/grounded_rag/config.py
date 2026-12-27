@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Sent as `reasoning_effort` when set ("none", "low", ...). Thinking
     # tokens count against max_tokens.
     llm_reasoning_effort: str = ""
+    # Ask for the token count at the end of a stream (`stream_options`). Off for
+    # a server that answers 400 to it; the tokens of an answer are then unknown.
+    llm_stream_usage: bool = True
     # Asked in order when the model before is unavailable - a spent quota, an
     # overloaded server - but only before the first token reaches the user.
     llm_fallbacks: list[LLMEndpoint] = Field(default_factory=list)

@@ -20,6 +20,7 @@ from typing import Any, Protocol
 import httpx
 
 from grounded_rag.config import LLMEndpoint, settings
+from grounded_rag.types import Usage
 
 log = logging.getLogger("grounded_rag.llm")
 
@@ -42,12 +43,16 @@ class LLMUnavailable(RuntimeError):
 @dataclass
 class LLMResponse:
     text: str
-    tokens: int = 0
+    usage: Usage | None = None  # None: the provider did not say
     # The provider stopped at max_tokens: the text is unfinished. Thinking
     # models spend output tokens on reasoning first, so this happens with
     # budgets that look generous - and a cut-off sentence has no citation.
     truncated: bool = False
     model: str = ""  # which model answered, behind a failover chain
+
+    @property
+    def tokens(self) -> int:
+        return self.usage.prompt_tokens + self.usage.completion_tokens if self.usage else 0
 
 
 class LLMClient(Protocol):
@@ -74,12 +79,21 @@ class MockClient:
             if len(body) > 180:
                 body = body[:180].rsplit(" ", 1)[0]
             text = f"{body} [C1]" if body else "Không tìm thấy thông tin này trong tài liệu."
-        return LLMResponse(text=text, tokens=len(text.split()), model=self.model)
+        # words, not real tokens: enough for the mock app to show a cost
+        usage = Usage(
+            prompt_tokens=len(system.split()) + len(user.split()),
+            completion_tokens=len(text.split()),
+        )
+        return LLMResponse(text=text, usage=usage, model=self.model)
 
-    async def stream(self, system: str, user: str, **kw) -> AsyncIterator[str]:
-        res = await self.complete(system, user, **kw)
-        for token in res.text.split(" "):
-            yield token + " "
+    def stream(self, system: str, user: str, **kw) -> Stream:
+        async def tokens(out: Stream) -> AsyncIterator[str]:
+            res = await self.complete(system, user, **kw)
+            for token in res.text.split(" "):
+                yield token + " "
+            out.usage = res.usage
+
+        return Stream(tokens, model=self.model)
 
 
 class _ConnectionPool:
@@ -158,15 +172,12 @@ class OpenAICompatClient:
             text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as e:
             raise LLMUnavailable(f"unexpected response: {str(data)[:200]}") from e
-        usage = data.get("usage") or {}
-        res = _response(
-            text,
-            usage.get("prompt_tokens", 0),
-            usage.get("completion_tokens", 0),
+        return LLMResponse(
+            text=text.strip(),
+            usage=_usage(data),
             truncated=choice.get("finish_reason") == "length",
+            model=self.model,
         )
-        res.model = self.model
-        return res
 
     def stream(
         self, system: str, user: str, *, temperature: float = 0.0, max_tokens: int = 512
@@ -175,6 +186,8 @@ class OpenAICompatClient:
         dropped connection is retried like `complete` does - but only before
         the first token: once text has reached the user, a retry would repeat it."""
         body = {**self._body(system, user, temperature, max_tokens), "stream": True}
+        if settings.llm_stream_usage:
+            body["stream_options"] = {"include_usage": True}
         return Stream(lambda out: self._tokens(out, body, max_tokens), model=self.model)
 
     async def _tokens(self, out: Stream, body: dict, max_tokens: int) -> AsyncIterator[str]:
@@ -182,7 +195,8 @@ class OpenAICompatClient:
         for attempt in range(self.retries + 1):
             if attempt:
                 await _sleep(wait)
-            out.finish_reason = None  # what an earlier attempt said does not count
+            # what an earlier attempt said does not count
+            out.finish_reason = out.usage = None
             try:
                 async with self._http.get().stream(
                     "POST", self.url, json=body, headers=self.headers
@@ -201,11 +215,15 @@ class OpenAICompatClient:
                         if payload == "[DONE]":
                             break
                         try:
-                            choices = json.loads(payload).get("choices") or []
+                            chunk = json.loads(payload)
+                            choices = chunk.get("choices") or []
                         except (json.JSONDecodeError, AttributeError) as e:
                             raise LLMUnavailable(
                                 f"{self.url} -> unreadable chunk: {payload[:80]!r}"
                             ) from e
+                        # a running total, or one count on a last chunk with no
+                        # choices: either way the latest is the whole answer's
+                        out.usage = _usage(chunk) or out.usage
                         for choice in choices:
                             if delta := (choice.get("delta") or {}).get("content"):
                                 sent = True
@@ -237,10 +255,12 @@ class OpenAICompatClient:
 
 class Stream:
     """The answer as it arrives, and - once it has - why it stopped:
-    "stop", or "length" when max_tokens cut it off - and which model wrote it."""
+    "stop", or "length" when max_tokens cut it off - which model wrote it, and
+    what it cost, if the provider said."""
 
     def __init__(self, tokens: Callable[[Stream], AsyncIterator[str]], model: str = "") -> None:
         self.finish_reason: str | None = None
+        self.usage: Usage | None = None
         self.model = model
         self._tokens = tokens(self)
 
@@ -292,6 +312,7 @@ class FailoverClient:
                 error = e
                 continue
             out.model, out.finish_reason = inner.model, inner.finish_reason
+            out.usage = inner.usage
             return
         raise LLMUnavailable(f"every model is unavailable; last: {error}")
 
@@ -339,10 +360,14 @@ def _retry_wait(r: httpx.Response, attempt: int) -> float:
         return base * 2**attempt
 
 
-def _response(
-    text: str, input_tokens: int, output_tokens: int, *, truncated: bool = False
-) -> LLMResponse:
-    return LLMResponse(text=text.strip(), tokens=input_tokens + output_tokens, truncated=truncated)
+def _usage(data: dict[str, Any]) -> Usage | None:
+    usage = data.get("usage")
+    if not usage:
+        return None
+    return Usage(
+        prompt_tokens=usage.get("prompt_tokens") or 0,
+        completion_tokens=usage.get("completion_tokens") or 0,
+    )
 
 
 @functools.lru_cache(maxsize=1)

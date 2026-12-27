@@ -93,6 +93,14 @@ class AbstainReason(StrEnum):
 ABSTAIN_TEXT = "Không tìm thấy thông tin này trong tài liệu."
 
 
+class Usage(BaseModel):
+    """Tokens as the provider counted them. Where one did not say, the value is
+    None instead of a Usage: an unknown cost must not read as a free answer."""
+
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+
 class Step(BaseModel):
     """One span of the pipeline, returned with the answer so its cost is visible."""
 
