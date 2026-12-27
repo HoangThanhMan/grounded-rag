@@ -56,6 +56,29 @@ asked, so this costs no quota. The systems add one part at a time: `naive`,
 (+ the floor, computed from the stored scores of `hybrid_rerank`). `test` here
 is the whole split of 240, not the 100 questions the LLM is asked.
 
+Measured on 2026-12-28, on `test` (138 answerable questions, 102 not):
+
+| System | Gold clause first | In the top 5 | MRR | Stopped, law silent | Stopped, answerable |
+|---|---|---|---|---|---|
+| `naive` | 101/138 | 133/138 | 0.82 | 0/102 | 0/138 |
+| `dense_clause` | 113/138 | 133/138 | 0.88 | 0/102 | 0/138 |
+| `hybrid` | 117/138 | 134/138 | 0.90 | 0/102 | 0/138 |
+| `hybrid_rerank` | 117/138 | 138/138 | 0.92 | 0/102 | 0/138 |
+| `app` | 117/138 | 136/138 | 0.91 | 35/102 | 0/138 |
+
+- **Clause chunks** account for most of the gain: the right clause comes first
+  in 113 questions instead of 101 (paired test, p = 0.04).
+- **BM25 and the reranker** each add little that this many questions can prove.
+  The reranker puts the gold clause in the top 5 for every question, four more
+  than without it (p = 0.13).
+- **All of it together** beats `naive` on the first place (117 against 101,
+  p = 0.007), but not on the top 5 (138 against 133, p = 0.06).
+- **The floor** drops the gold clause in two questions and stops 35 of the 102
+  the law is silent on. The LLM has to refuse the rest.
+
+On the 25 `hard` questions the systems are within one or two questions of each
+other, `app_plain` included: too few to rank them.
+
 ## The retrieval floor
 
 `python -m eval.floor` chooses it on `dev` by a rule fixed before any dev score
@@ -114,7 +137,8 @@ therefore stops at the committed file: move it away to run again.
 |---|---|---|
 | `app_v1.jsonl`, `app_v1_hard.jsonl` | `b03a054`, before chunk context | Complete: 100 + 15 |
 | `injection.jsonl` | current | Complete: 10 cases, 3 times each |
-| `naive`, `app`, `app_cascade`, `retrieval/` | current, with chunk context | Not run yet |
+| `retrieval/` | current, with chunk context | Complete: `dev` (`hybrid_rerank` only), `test` and `hard` |
+| `naive`, `app`, `app_cascade` | current, with chunk context | Not run yet |
 
 The README table comes from `app_v1.jsonl`.
 
