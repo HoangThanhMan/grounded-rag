@@ -178,6 +178,11 @@ async def run(
             continue
         on = date.fromisoformat(case["as_of"]) if case.get("as_of") else as_of
         answer = await answer_question(case["question"], as_of=on, options=SYSTEMS[system])
+        refused = answer.status is AnswerStatus.ABSTAINED  # with sources: worth a second try
+        if settings.llm_escalation and refused and not answer.meta.escalated:
+            raise LLMUnavailable(
+                f"{settings.llm_escalation.model} did not answer the second try of {case['id']}"
+            )
         usage = answer.meta.usage
         record = {
             "id": case["id"],

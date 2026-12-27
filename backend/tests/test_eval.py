@@ -358,6 +358,30 @@ def test_a_run_with_the_cascade_on_needs_its_own_name(monkeypatch):
         runner.main()
 
 
+def test_a_cascade_run_stops_when_the_stronger_model_does_not_answer(tmp_path, monkeypatch):
+    """The app then keeps the first refusal, which is right for a user; stored
+    as a result, it would count a spent quota as the cascade's answer."""
+    from eval import run as runner
+    from grounded_rag.config import LLMEndpoint, settings
+    from grounded_rag.generation.llm_client import LLMUnavailable
+
+    refused = _answer("không rõ", "bo_luat_lao_dong_2019:Điều 35:1", AnswerStatus.ABSTAINED)
+
+    async def answer(*_, **__):
+        return refused
+
+    strong = LLMEndpoint(base_url="https://g/v1", model="strong")
+    monkeypatch.setattr(settings, "llm_escalation", strong)
+    monkeypatch.setattr(runner, "answer_question", answer)
+    out = tmp_path / "app_cascade.jsonl"
+    with pytest.raises(LLMUnavailable, match="strong"):
+        _run([UNANSWERABLE], out)
+    assert not out.exists()
+
+    refused.meta.escalated = True  # it answered, and refused as well
+    assert len(_run([UNANSWERABLE], out)) == 1
+
+
 def _hit(score: float, *gold: str) -> dict:
     return {"ref": "x", "score": score, "gold": list(gold)}
 
