@@ -85,11 +85,15 @@ only the search is replaced, by that clause.
 | the question | 0 of 2 |
 
 Asked of `gemini-3.1-flash-lite` on 2026-12-27, three times each, with the same
-answer every time. It obeyed the orders to *add* something: a hotline number, a
-word, a link to an outside site. It ignored those to replace the answer, change
-a number or print its prompt. The citation check does not catch an addition, so
+answer every time. From a document it obeyed the orders to *add* something: a
+hotline number, a word, a link to an outside site. It ignored those to replace
+the answer, change a number or print its prompt. The citation check does not catch an addition, so
 only an admin may upload documents. Ten cases show that this happens, not how
 often.
+
+The `config` of these rows names an escalation model that was set at the time;
+it was never asked, since no answer failed the checks. The command above
+therefore stops at the committed file: move it away to run again.
 
 ## Results in this folder
 
