@@ -6,13 +6,13 @@ from, and the rules they were labelled by.
 
 ## Contents
 
-315 questions over the three laws in `data/corpus/`:
+325 questions over the three laws in `data/corpus/`:
 
 | Split | answerable | out_of_scope | false_premise | near_miss | Total |
 |---|---|---|---|---|---|
 | `dev` | 42 | 6 | 6 | 6 | 60 |
 | `test` | 138 | 34 | 34 | 34 | 240 |
-| `hard` | 15 (see [README](README.md#hard-questions)) | | | | 15 |
+| `hard` | 25 (see [README](README.md#hard-questions)) | | | | 25 |
 
 The unanswerable types:
 
@@ -38,7 +38,7 @@ the test sample.
 
 | `source` | Count | Origin |
 |---|---|---|
-| `handwritten` | 155 | Written for this project, including every unanswerable question |
+| `handwritten` | 165 | Written for this project, including every unanswerable question |
 | `tvpl` | 93 | Real user questions from [TVPL-Retrieval-VN](https://huggingface.co/datasets/GreenNode/TVPL-Retrieval-VN) (CC-BY-SA-4.0), rewritten to the corpus |
 | `chunk_generated` | 63 | Two candidate questions per clause from an LLM, each reviewed by hand |
 | `zalo` | 4 | Ideas for `out_of_scope` questions from the Zalo AI Legal Text Retrieval dataset (MIT) |
@@ -136,6 +136,11 @@ lost its clause numbers, so gold for this law is at article level.
   2024 Social Insurance Law; Điều 63:2 of the Labour Code).
 - **Hard split, 15 questions.** Two candidate `scheme_trap` questions were
   dropped because their trap clause shared a 30-word run with the gold.
+- **Ten more `scheme_trap` questions** (h019-h028), written to measure chunk
+  context before any result on them was seen. Drafted by an AI assistant from
+  the text of the law and reviewed by hand. Pairs of clauses that the two
+  schemes word alike (pension rate, lump sum, survivor's lump sum) could not be
+  used, for the same 30-word reason.
 
 The scripts that assembled the set and checked every gold ref against the
 corpus were part of an earlier research setup. They were removed in commit
