@@ -453,3 +453,39 @@ def test_the_ablation_table_applies_the_floor_to_the_reranked_run():
     out = table({"hybrid_rerank": RETRIEVED}, floor=0.30)
     assert [line.split("|")[1].strip() for line in out.splitlines()[2:]] == ["hybrid_rerank", "app"]
     assert "2/3" in out.splitlines()[2] and "1/3" in out.splitlines()[3]
+
+
+def _scored(answerable: list[float], silent: list[float]) -> list[dict]:
+    """Questions whose only hit scored this; the answerable ones hold the gold."""
+    rows = [{"answerable": True, "gold": ["g"], "hits": [_hit(s, "g")]} for s in answerable]
+    return rows + [{"answerable": False, "gold": [], "hits": [_hit(s)]} for s in silent]
+
+
+def test_the_floor_blocks_most_with_one_mistake_allowed():
+    from eval.floor import choose
+
+    # over 0.50 a second answerable question is lost; the silent ones up to
+    # 0.45 can be stopped before that
+    rows = _scored([0.10, 0.50, 0.90, 0.95], [0.05, 0.20, 0.40, 0.45, 0.80])
+    assert choose(rows, current=0.30) == 0.46
+
+
+def test_ties_take_the_lowest_floor():
+    from eval.floor import choose
+
+    rows = _scored([0.90, 0.95], [0.10, 0.12, 0.14])
+    assert choose(rows, current=0.0) == 0.15
+
+
+def test_a_gain_of_one_question_keeps_the_current_floor():
+    from eval.floor import choose
+
+    assert choose(_scored([0.90, 0.95], [0.10, 0.20, 0.40]), current=0.30) == 0.30
+    assert choose(_scored([0.90, 0.95], [0.10, 0.40, 0.41]), current=0.30) == 0.42
+
+
+def test_a_current_floor_that_blocks_too_much_is_replaced():
+    from eval.floor import choose
+
+    rows = _scored([0.20, 0.25, 0.90], [0.10])
+    assert choose(rows, current=0.30) == 0.11
