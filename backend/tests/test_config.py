@@ -37,3 +37,13 @@ def test_the_floor_is_set_from_the_environment(monkeypatch):
 
     monkeypatch.setattr(config.settings, "retrieval_min_score", 0.12)
     assert RetrievalOptions().min_score == 0.12
+
+
+def test_null_in_the_environment_turns_off_what_the_env_file_turns_on(tmp_path, monkeypatch):
+    """An evaluation run unsets the cascade this way; ignored, it would measure
+    the stronger model under the plain app's name."""
+    env = tmp_path / ".env"
+    env.write_text('LLM_ESCALATION={"base_url": "https://g/v1", "model": "strong"}\n')
+    assert Settings(_env_file=env).llm_escalation.model == "strong"
+    monkeypatch.setenv("LLM_ESCALATION", "null")
+    assert Settings(_env_file=env).llm_escalation is None

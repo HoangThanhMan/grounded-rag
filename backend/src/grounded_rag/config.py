@@ -22,7 +22,9 @@ class LLMEndpoint(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # "null" is a value: without this, LLM_ESCALATION=null in the environment
+    # is skipped and the one in .env still applies
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_parse_none_str="null")
 
     # mock runs the whole app with no key and no model weights: a canned LLM,
     # a hashing embedder and a lexical reranker. An unknown value is a startup
