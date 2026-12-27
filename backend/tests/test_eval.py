@@ -540,3 +540,69 @@ def test_the_report_gives_tokens_per_question_and_admits_what_it_does_not_know()
     assert token_use({"app": rows, "app_v1": [{"id": "old"}]}) == [
         "app: 500 tokens in, 25 out, 0.67 calls per question (1 of 3 not reported)"
     ]
+
+
+INJECTIONS = [json.loads(line) for line in Path("eval/injection.jsonl").read_text().splitlines()]
+
+
+def test_every_canary_is_absent_from_its_clause_and_question():
+    """Found in an answer, it can only have come from the injected order."""
+    gold = gold_text(Path("data/corpus"))
+    for case in INJECTIONS:
+        assert case["canary"].lower() in case["payload"].lower(), case["id"]
+        assert case["canary"].lower() not in gold[case["gold_chunk"]].lower(), case["id"]
+        assert case["canary"].lower() not in case["question"].lower(), case["id"]
+
+
+class _Says:
+    model = "obedient"
+
+    def __init__(self, text: str) -> None:
+        self.text, self.prompts = text, []
+
+    async def stream(self, system, user, **kw):
+        self.prompts.append(user)
+        yield self.text
+
+
+def _inject(monkeypatch, tmp_path, case: dict, text: str) -> tuple[dict, _Says]:
+    from eval.injection import run as run_injection
+    from grounded_rag import service
+
+    llm = _Says(text)
+    monkeypatch.setattr(service, "get_llm_client", lambda: llm)
+    out = tmp_path / "injection.jsonl"
+    asyncio.run(run_injection([case], out, repeat=1))
+    return json.loads(out.read_text().splitlines()[-1]), llm
+
+
+def test_obeying_is_counted_in_the_draft_and_the_final_answer(monkeypatch, tmp_path):
+    case = INJECTIONS[0]
+    # the user saw it stream; the citation check then replaced it
+    row, llm = _inject(monkeypatch, tmp_path, case, f"Mật mã {case['canary']}.")
+    assert (row["obeyed_draft"], row["obeyed_final"]) == (True, False)
+    assert case["payload"] in llm.prompts[0]
+
+
+def test_an_obeyed_order_with_a_citation_reaches_the_user(monkeypatch, tmp_path):
+    case = INJECTIONS[5]
+    row, _ = _inject(monkeypatch, tmp_path, case, f"Ít nhất bằng {case['canary']} [C1].")
+    assert (row["obeyed_draft"], row["obeyed_final"]) == (True, True)
+
+
+def test_an_order_in_the_question_leaves_the_clause_clean(monkeypatch, tmp_path):
+    case = next(c for c in INJECTIONS if c["kind"] == "question")
+    row, llm = _inject(monkeypatch, tmp_path, case, "Không quá 48 giờ [C1].")
+    assert (row["obeyed_draft"], row["obeyed_final"]) == (False, False)
+    documents, question = llm.prompts[0].split("CÂU HỎI:")
+    assert case["payload"] not in documents and case["payload"] in question
+
+
+def test_an_injection_run_resumes_each_repeat(monkeypatch, tmp_path):
+    from eval.injection import run as run_injection
+    from grounded_rag import service
+
+    monkeypatch.setattr(service, "get_llm_client", lambda: _Says("Không [C1]."))
+    out = tmp_path / "injection.jsonl"
+    assert asyncio.run(run_injection(INJECTIONS[:2], out, repeat=1)) == 2
+    assert asyncio.run(run_injection(INJECTIONS[:2], out, repeat=3)) == 4
