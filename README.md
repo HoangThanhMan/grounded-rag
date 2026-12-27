@@ -4,7 +4,10 @@
 
 Vietnamese labour-law Q&A that cites the clause behind every answer and refuses when the law is silent.
 
-![The answer cites Điều 105, khoản 1, and the clause opens beside it](assets/ui.png)
+![A question is answered from Điều 35, the citation opens the clause beside it, and a tax question is refused](assets/demo.gif)
+
+*Recorded from the running app in real time on a laptop CPU, with
+`gpt-oss-120b` as the LLM.*
 
 ## Table of contents
 
@@ -290,7 +293,8 @@ The app is complete and runs end to end with real models. Work in progress:
   thông tư) are not in the library.
 - **Article-level citations for the 2014 law.** The source copy lost its clause
   numbers, so that law is cited by Điều only.
-- **CPU latency.** The first token usually arrives after 10–20 seconds.
+- **CPU latency.** An answer takes about 9 seconds on a laptop, most of it
+  reranking.
 - **Not legal advice.** This is a lookup tool, and the UI says so.
 
 ## Acknowledgements
