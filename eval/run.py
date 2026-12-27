@@ -47,6 +47,10 @@ AS_OF = date(2026, 10, 28)
 
 SYSTEMS = {
     "naive": RetrievalOptions(chunker="recursive", hybrid=False, rerank=False, min_score=None),
+    # one part added at a time, for the retrieval benchmark (eval/retrieval.py)
+    "dense_clause": RetrievalOptions(hybrid=False, rerank=False, min_score=None),
+    "hybrid": RetrievalOptions(rerank=False, min_score=None),
+    "hybrid_rerank": RetrievalOptions(min_score=None),
     "app": RetrievalOptions(),
     # the app's clauses without their law, chapter and section in front
     "app_plain": RetrievalOptions(chunker="structural_plain"),
@@ -154,7 +158,7 @@ def check_resumable(out: Path, config: dict[str, Any]) -> None:
             sys.exit(
                 f"{out} was made with another configuration:\n"
                 + "\n".join(changed)
-                + "\nRestore it, or start another file with --name."
+                + "\nRestore it, move the file away, or name the new run (eval.run --name)."
             )
 
 

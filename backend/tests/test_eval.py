@@ -356,3 +356,100 @@ def test_a_run_with_the_cascade_on_needs_its_own_name(monkeypatch):
     monkeypatch.setattr(runner, "run", lambda *a: pytest.fail("the run was started"))
     with pytest.raises(SystemExit, match="LLM_ESCALATION"):
         runner.main()
+
+
+def _hit(score: float, *gold: str) -> dict:
+    return {"ref": "x", "score": score, "gold": list(gold)}
+
+
+RETRIEVED = [
+    {"id": "A", "answerable": True, "gold": ["g1"], "hits": [_hit(0.9, "g1"), _hit(0.4)]},
+    {
+        "id": "B",
+        "answerable": True,
+        "gold": ["g2"],
+        "hits": [_hit(0.6), _hit(0.5), _hit(0.2, "g2")],
+    },
+    {"id": "C", "answerable": True, "gold": ["g3"], "hits": []},
+    {"id": "D", "answerable": False, "gold": [], "hits": [_hit(0.1)]},
+]
+
+
+def test_retrieval_metrics_count_a_question_that_found_nothing():
+    from eval.retrieval import metrics
+
+    m = metrics(RETRIEVED)
+    assert (m["hit_at_1"], m["hit_at_5"], m["all_gold"]) == ((1, 3), (2, 3), (2, 3))
+    assert m["mrr"] == pytest.approx((1 + 1 / 3 + 0) / 3)
+    assert (m["blocked_answerable"], m["blocked_unanswerable"]) == ((1, 3), (0, 1))
+
+
+def test_a_floor_drops_sources_and_blocks_questions():
+    from eval.retrieval import metrics
+
+    m = metrics(RETRIEVED, floor=0.30)
+    assert m["hit_at_5"] == (1, 3)  # B's gold clause scored under the floor
+    assert (m["blocked_answerable"], m["blocked_unanswerable"]) == ((1, 3), (1, 1))
+    # the pipeline keeps a source scoring exactly the floor
+    assert metrics(RETRIEVED, floor=0.1)["blocked_unanswerable"] == (0, 1)
+
+
+def test_all_gold_needs_every_clause():
+    from eval.retrieval import metrics
+
+    half = {"id": "E", "answerable": True, "gold": ["g1", "g2"], "hits": [_hit(0.9, "g1")]}
+    assert metrics([half])["hit_at_5"] == (1, 1)
+    assert metrics([half])["all_gold"] == (0, 1)
+
+
+def test_metrics_of_no_questions_are_empty_not_an_error():
+    from eval.retrieval import metrics
+
+    m = metrics([])
+    assert (m["hit_at_1"], m["mrr"]) == ((0, 0), 0.0)
+
+
+def test_retrieval_records_resume_and_name_the_gold_each_hit_holds(tmp_path):
+    from eval.retrieval import record
+
+    _index_sample()
+    out = tmp_path / "hybrid_rerank_dev.jsonl"
+    as_of = date(2026, 10, 28)
+    assert record("hybrid_rerank", [NOTICE_CASE], out, as_of, GOLD) == 1
+    assert record("hybrid_rerank", [NOTICE_CASE, UNANSWERABLE], out, as_of, GOLD) == 1
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [r["id"] for r in rows] == ["t1", "t2"]
+    ref = "bo_luat_lao_dong_2019:Điều 35:1"
+    held = [h for h in rows[0]["hits"] if ref in h["gold"]]
+    assert held and held[0]["ref"] == ref
+    assert rows[0]["config"]["options"]["min_score"] is None
+
+
+def test_a_retrieval_run_ignores_which_llm_is_configured(tmp_path, monkeypatch):
+    """It asks no LLM: a changed model must not cost an hour of reranking."""
+    from eval.retrieval import record
+    from grounded_rag.config import settings
+
+    _index_sample()
+    out = tmp_path / "r.jsonl"
+    record("hybrid", [NOTICE_CASE], out, date(2026, 10, 28), GOLD)
+    monkeypatch.setattr(settings, "llm_model", "another-model")
+    assert record("hybrid", [NOTICE_CASE], out, date(2026, 10, 28), GOLD) == 0
+
+
+def test_the_ablation_adds_one_part_at_a_time():
+    from eval.run import SYSTEMS
+
+    keys = ("chunker", "hybrid", "rerank", "min_score")
+    steps = ["naive", "dense_clause", "hybrid", "hybrid_rerank", "app"]
+    options = [SYSTEMS[s].model_dump() for s in steps]
+    for before, after in zip(options, options[1:], strict=False):
+        assert sum(before[k] != after[k] for k in keys) == 1
+
+
+def test_the_ablation_table_applies_the_floor_to_the_reranked_run():
+    from eval.retrieval import table
+
+    out = table({"hybrid_rerank": RETRIEVED}, floor=0.30)
+    assert [line.split("|")[1].strip() for line in out.splitlines()[2:]] == ["hybrid_rerank", "app"]
+    assert "2/3" in out.splitlines()[2] and "1/3" in out.splitlines()[3]
