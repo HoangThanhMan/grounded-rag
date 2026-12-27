@@ -7,9 +7,10 @@ stated here first. Loosen this prompt and the refusal rate moves.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 
-from grounded_rag.types import ABSTAIN_TEXT, RetrievedChunk, Turn
+from grounded_rag.types import ABSTAIN_TEXT, Chunk, RetrievedChunk, Turn
 
 SYSTEM_PROMPT = f"""Bạn là trợ lý tra cứu tài liệu. Bạn CHỈ được trả lời dựa trên các đoạn tài liệu được cung cấp bên dưới.
 
@@ -52,3 +53,21 @@ def build_user_prompt(question: str, sources: list[RetrievedChunk]) -> str:
     # Restated right before the answer slot: qwen2.5:3b followed the system
     # prompt's citation rule in 1 of 4 answers, and in 3 of 4 with this line.
     return f"TÀI LIỆU:\n{documents}\n\nCÂU HỎI: {question}\n\n{ANSWER_REMINDER}\n\nTRẢ LỜI:"
+
+
+def prompt_version() -> str:
+    """A short hash of everything the model is told, stored with each answer:
+    a number measured under one prompt says nothing about the next. It reads
+    the prompts as built, so a change to a template counts too."""
+    source = RetrievedChunk(chunk=Chunk(chunk_id="v", doc_id="v", text="t"), score=0.0, label="C1")
+    turns = [Turn(role="user", content="q"), Turn(role="assistant", content="a")]
+    parts = [
+        SYSTEM_PROMPT,
+        build_user_prompt("q", [source, source]),
+        CONDENSE_SYSTEM_PROMPT,
+        build_condense_prompt(turns, "q"),
+    ]
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:12]
+
+
+PROMPT_VERSION = prompt_version()

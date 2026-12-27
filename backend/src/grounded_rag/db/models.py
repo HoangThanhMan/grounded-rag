@@ -66,6 +66,11 @@ class Message(Base):
     model: Mapped[str | None] = mapped_column(String(128))
     escalated: Mapped[bool | None] = mapped_column(Boolean)
     fallback: Mapped[bool | None] = mapped_column(Boolean)
+    # what it cost over every call made for it; null tokens: the provider did not say
+    llm_calls: Mapped[int | None] = mapped_column(Integer)
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer)
+    prompt_version: Mapped[str | None] = mapped_column(String(12))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")

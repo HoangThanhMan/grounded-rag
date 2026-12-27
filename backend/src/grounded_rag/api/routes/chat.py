@@ -114,6 +114,7 @@ async def _history(session: AsyncSession, conversation_id: str) -> list[Turn]:
 
 
 async def _save_answer(conversation_id: str, answer: Answer) -> str:
+    usage = answer.meta.usage
     # its own session: the request's may already be closed while the stream runs
     async with SessionLocal() as session:
         msg = Message(
@@ -129,6 +130,10 @@ async def _save_answer(conversation_id: str, answer: Answer) -> str:
             model=answer.meta.model or None,
             escalated=answer.meta.escalated,
             fallback=answer.meta.fallback,
+            llm_calls=answer.meta.llm_calls,
+            prompt_tokens=usage.prompt_tokens if usage else None,
+            completion_tokens=usage.completion_tokens if usage else None,
+            prompt_version=answer.meta.prompt_version,
         )
         session.add(msg)
         conv = await session.get(Conversation, conversation_id)

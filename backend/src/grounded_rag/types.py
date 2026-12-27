@@ -115,6 +115,10 @@ class AnswerMeta(BaseModel):
     model: str = ""  # the model whose answer this is; "" = none was asked
     escalated: bool = False  # the first model's answer failed the checks
     fallback: bool = False  # the first model was unavailable; a stand-in answered
+    # every call made for this answer: the rewrite, the draft, the second try
+    llm_calls: int = 0
+    usage: Usage | None = None  # their total; None if any of them did not say
+    prompt_version: str = ""
     steps: list[Step] = Field(default_factory=list)
 
 

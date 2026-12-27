@@ -333,3 +333,22 @@ def test_an_escalated_answer_restarts_the_draft_and_records_the_model(monkeypatc
 
     msg = asyncio.run(saved())
     assert (msg.model, msg.escalated, msg.fallback) == ("strong", True, False)
+
+
+def test_a_saved_answer_carries_its_cost_and_prompt_version():
+    import asyncio
+
+    from grounded_rag.db.models import Message
+    from grounded_rag.db.session import SessionLocal
+    from grounded_rag.generation.prompts import PROMPT_VERSION
+
+    done = _chat(question=HOURS)[-1][1]
+
+    async def load():
+        async with SessionLocal() as session:
+            return await session.get(Message, done["message_id"])
+
+    msg = asyncio.run(load())
+    assert msg.llm_calls == 1
+    assert msg.prompt_tokens > 0 and msg.completion_tokens > 0
+    assert msg.prompt_version == PROMPT_VERSION
