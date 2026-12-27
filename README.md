@@ -226,8 +226,8 @@ to search, and the LLM refuses well on its own. What the extra parts do change:
 - **Search.** On all 138 answerable test questions, the right clause comes
   first in 117, against 101 for naive RAG (p = 0.007). Most of that comes from
   cutting the law by clause.
-- **Tokens.** Clauses are shorter than windows, so an answer reads half as many.
-  At the [listed price](https://ai.google.dev/gemini-api/docs/pricing) on
+- **Tokens.** Clauses are shorter than windows, and some questions stop at the
+  floor, so the LLM reads half as many. At the [listed price](https://ai.google.dev/gemini-api/docs/pricing) on
   2026-12-28, 1,000 questions cost about $0.33 instead of $0.60.
 - **Time.** The reranker runs on a laptop CPU and takes most of the 9.4 seconds.
 
