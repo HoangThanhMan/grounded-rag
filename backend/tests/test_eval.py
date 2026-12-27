@@ -5,6 +5,8 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from eval.gold import gold_text
 from eval.run import run, score, select_cases
 from grounded_rag.ingest.loaders import load_file
@@ -287,3 +289,70 @@ def test_matching_ignores_the_ref_and_reads_the_text():
         clause="Khoản 1",
     )
     assert not matches(wrong_text, "bo_luat_lao_dong_2019:Điều 35:1", GOLD)
+
+
+def _index_sample() -> None:
+    path = SAMPLE / "bo_luat_lao_dong_2019.md"
+    ingest_file(path, "bo_luat_lao_dong_2019", load_file(path).meta)
+
+
+def _run(cases, out) -> list[dict]:
+    asyncio.run(run("app", cases, out, date(2026, 10, 28), GOLD))
+    return [json.loads(line) for line in out.read_text().splitlines()]
+
+
+def test_every_row_says_what_it_cost_and_how_it_was_made(tmp_path):
+    from eval.run import run_config
+    from grounded_rag.config import RetrievalOptions
+
+    _index_sample()
+    row = _run([NOTICE_CASE], tmp_path / "app.jsonl")[0]
+    assert row["config"] == run_config(RetrievalOptions())
+    assert row["llm_calls"] == 1
+    assert row["prompt_tokens"] > 0 and row["completion_tokens"] > 0
+
+
+def test_a_run_does_not_resume_under_another_configuration(tmp_path, monkeypatch):
+    """The .env changes between two sittings; half a file from each model
+    would be a number about neither."""
+    from grounded_rag.config import settings
+
+    _index_sample()
+    out = tmp_path / "app.jsonl"
+    _run([NOTICE_CASE], out)
+    monkeypatch.setattr(settings, "llm_model", "another-model")
+    with pytest.raises(SystemExit, match="another-model"):
+        _run([NOTICE_CASE, UNANSWERABLE], out)
+    assert len(out.read_text().splitlines()) == 1
+
+
+def test_rows_without_a_configuration_are_not_resumed(tmp_path):
+    out = tmp_path / "app.jsonl"
+    out.write_text(json.dumps({"id": "t1"}) + "\n")
+    with pytest.raises(SystemExit, match="--name"):
+        _run([UNANSWERABLE], out)
+
+
+def test_the_configuration_names_the_models_but_holds_no_key(monkeypatch):
+    from eval.run import run_config
+    from grounded_rag.config import LLMEndpoint, RetrievalOptions, settings
+
+    monkeypatch.setattr(settings, "llm_api_key", "secret-1")
+    strong = LLMEndpoint(base_url="https://g/v1", model="strong", api_key="secret-2")
+    monkeypatch.setattr(settings, "llm_escalation", strong)
+    monkeypatch.setattr(settings, "llm_fallbacks", [strong])
+    config = run_config(RetrievalOptions())
+    assert (config["escalation"], config["fallbacks"]) == ("strong", ["strong"])
+    assert "secret" not in json.dumps(config)
+
+
+def test_a_run_with_the_cascade_on_needs_its_own_name(monkeypatch):
+    from eval import run as runner
+    from grounded_rag.config import LLMEndpoint, settings
+
+    strong = LLMEndpoint(base_url="https://g/v1", model="strong")
+    monkeypatch.setattr(settings, "llm_escalation", strong)
+    monkeypatch.setattr("sys.argv", ["eval.run", "--system", "app"])
+    monkeypatch.setattr(runner, "run", lambda *a: pytest.fail("the run was started"))
+    with pytest.raises(SystemExit, match="LLM_ESCALATION"):
+        runner.main()
