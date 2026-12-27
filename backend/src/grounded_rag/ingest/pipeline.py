@@ -45,7 +45,9 @@ def ingest_file(path: Path, doc_id: str, meta: DocMeta, chunker: str = "structur
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default="data/corpus", type=Path)
-    ap.add_argument("--chunker", default="structural", choices=["structural", "recursive"])
+    ap.add_argument(
+        "--chunker", default="structural", choices=["structural", "structural_plain", "recursive"]
+    )
     args = ap.parse_args()
 
     for path in iter_corpus(args.source):

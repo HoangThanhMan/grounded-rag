@@ -96,7 +96,9 @@ class RetrievalOptions(BaseModel):
     evaluation also runs a naive RAG through the same code by switching the
     legal-specific parts off."""
 
-    chunker: Literal["recursive", "structural"] = "structural"
+    # structural_plain: the same clauses without their law, chapter and section,
+    # an index of its own that only the evaluation reads
+    chunker: Literal["recursive", "structural", "structural_plain"] = "structural"
     hybrid: bool = True  # dense + BM25; false = dense only
     rerank: bool = True
     top_k_dense: int = 20

@@ -186,3 +186,23 @@ def test_a_capitalised_title_keeps_its_proper_nouns():
     assert structural_chunk(text, "d")[0].context == (
         "Mục 3. Người lao động Việt Nam đi làm việc ở nước ngoài"
     )
+
+
+def test_plain_structural_chunks_differ_only_in_context():
+    """What the context is worth is measured against the same clauses without it."""
+    from grounded_rag.ingest.chunkers import get_chunker
+
+    meta = DocMeta(title="Bộ luật Lao động 2019")
+    full = get_chunker("structural")(TWO_CHAPTERS, "bo_luat", meta=meta)
+    plain = get_chunker("structural_plain")(TWO_CHAPTERS, "bo_luat", meta=meta)
+    assert [(c.ref, c.text, c.chapter) for c in plain] == [(c.ref, c.text, c.chapter) for c in full]
+    assert all(c.context for c in full) and all(c.context is None for c in plain)
+    assert {c.chunk_id for c in plain}.isdisjoint({c.chunk_id for c in full})
+
+
+def test_the_plain_index_can_be_searched_on_its_own():
+    from grounded_rag.config import RetrievalOptions
+    from grounded_rag.retrieval.store import get_store
+
+    options = RetrievalOptions(chunker="structural_plain")
+    assert get_store(options.chunker) is not get_store("structural")

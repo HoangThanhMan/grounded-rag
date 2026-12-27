@@ -13,6 +13,7 @@ LABELS = {
     "naive": "Naive RAG: fixed-size chunks, dense search, no floor",
     "app_v1": "This app before chunk context (index v1)",
     "app": "This app: clause chunks, hybrid search + rerank, floor",
+    "app_plain": "This app without chunk context",
     "app_cascade": "This app + a stronger model when the first answer fails the checks",
 }
 COLUMNS = {

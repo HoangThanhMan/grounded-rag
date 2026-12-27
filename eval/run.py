@@ -48,6 +48,8 @@ AS_OF = date(2026, 10, 28)
 SYSTEMS = {
     "naive": RetrievalOptions(chunker="recursive", hybrid=False, rerank=False, min_score=None),
     "app": RetrievalOptions(),
+    # the app's clauses without their law, chapter and section in front
+    "app_plain": RetrievalOptions(chunker="structural_plain"),
 }
 ANSWERABLE = 60
 UNANSWERABLE = {

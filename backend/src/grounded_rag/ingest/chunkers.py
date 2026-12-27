@@ -16,6 +16,7 @@ hiểm xã hội tự nguyện".
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 from dataclasses import dataclass, field
@@ -111,7 +112,12 @@ def _split_recursive(text: str, max_chars: int, seps: list[str]) -> list[str]:
 
 
 def structural_chunk(
-    text: str, doc_id: str, *, meta: DocMeta | None = None, max_chars: int = 1800
+    text: str,
+    doc_id: str,
+    *,
+    meta: DocMeta | None = None,
+    max_chars: int = 1800,
+    with_context: bool = True,
 ) -> list[Chunk]:
     """One chunk per clause (Khoản), falling back to one per article (Điều)."""
     meta = meta or DocMeta()
@@ -134,7 +140,9 @@ def structural_chunk(
                         article=art.label,
                         clause=f"Khoản {clause_no}" if clause_no else None,
                         chapter=art.chapter,
-                        context=" › ".join(p for p in (meta.title, *art.headings) if p),
+                        context=" › ".join(p for p in (meta.title, *art.headings) if p)
+                        if with_context
+                        else None,
                     )
                 )
     # no legal structure found - fall back rather than return nothing
@@ -220,4 +228,8 @@ def _split_clauses(body: str) -> list[tuple[str | None, str]]:
 
 
 def get_chunker(name: str):
-    return {"recursive": recursive_chunk, "structural": structural_chunk}[name]
+    return {
+        "recursive": recursive_chunk,
+        "structural": structural_chunk,
+        "structural_plain": functools.partial(structural_chunk, with_context=False),
+    }[name]
