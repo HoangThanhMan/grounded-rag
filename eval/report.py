@@ -15,6 +15,7 @@ LABELS = {
     "naive": "Naive RAG: fixed-size chunks, dense search, no floor",
     "app_v1": "This app before chunk context (index v1)",
     "app": "This app: clause chunks, hybrid search + rerank, floor",
+    "app_floor30": "This app with the earlier floor, 0.30",
     "app_plain": "This app without chunk context",
     "app_cascade": "This app + a stronger model when the first answer fails the checks",
 }
@@ -37,7 +38,7 @@ HARD_COLUMNS = {
 
 
 # asked of the same questions, so compared question by question
-PAIRS = [("naive", "app"), ("app", "app_cascade")]
+PAIRS = [("naive", "app"), ("app_floor30", "app"), ("app", "app_cascade")]
 HARD_PAIRS = [*PAIRS, ("app_plain", "app")]
 
 

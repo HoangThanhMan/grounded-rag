@@ -203,26 +203,50 @@ For a public deployment, also put TLS in front of port 8080 and set
 
 ## Evaluation
 
-The evaluation asks whether the app retrieves and cites the right clause, and
-whether it refuses when the law has no answer. It uses 100 test questions:
-60 answerable and 40 that are out of scope, rest on a false premise, or ask for
-a detail the law does not give. A further 15 hard questions are kept apart;
-they need several clauses, contain a trap between insurance schemes, or
-compare law versions. Scoring is automatic.
+The evaluation asks whether the app cites the right clause, whether it refuses
+when the law has no answer, and whether it does either better than a naive RAG
+(fixed-size chunks, dense search) with the same prompt and LLM. It uses 100 test
+questions: 60 answerable and 40 that are out of scope, rest on a false premise,
+or ask for a detail the law does not give. Scoring is automatic.
 
-These are the results of the first run, at commit `b03a054`:
+Results on 2026-12-28 with `gemini-3.1-flash-lite`, with 95% intervals:
 
-| Gold clause in top 5 | Correct answer | Refuses when the law is silent | Refuses an answerable question |
+| | Correct answer | Refuses when the law is silent | Refuses an answerable question | Input tokens per question | Median time |
+|---|---|---|---|---|---|
+| Naive RAG | 52/60 (76–93%) | 38/40 (83–99%) | 0/60 | 2,064 | 1.1 s |
+| This app | 53/60 (78–94%) | 36/40 (77–96%) | 0/60 | 986 | 9.4 s |
+
+**On whole answers the two cannot be told apart** (paired test, p = 1.0 for
+correct answers and 0.5 for refusals). Three small, fairly regular laws are easy
+to search, and the LLM refuses well on its own. What the extra parts do change:
+
+- **Search.** On all 138 answerable test questions, the right clause comes
+  first in 117, against 101 for naive RAG (p = 0.007). Most of that comes from
+  cutting the law by clause.
+- **Tokens.** Clauses are shorter than windows, so an answer reads half as many.
+  At the [listed price](https://ai.google.dev/gemini-api/docs/pricing) on
+  2026-12-28, 1,000 questions cost about $0.33 instead of $0.60.
+- **Time.** The reranker runs on a laptop CPU and takes most of the 9.4 seconds.
+
+Search step by step, on those 138 questions and the 102 the law is silent on:
+
+| | Right clause first | In the top 5 | Refused before the LLM, law silent |
 |---|---|---|---|
-| 0.98 (59/60) | 0.85 (51/60) | 0.95 (38/40) | 0.02 (1/60) |
+| Naive RAG | 101 | 133 | 0 |
+| Clause chunks | 113 | 133 | 0 |
+| + BM25 | 117 | 134 | 0 |
+| + reranker | 117 | 138 | 0 |
+| + floor (the app) | 117 | 136 | 35 |
 
-Of the 38 refusals, the retrieval floor made 23 before any LLM call. In the
-other 15, the sources cleared the floor and the model itself answered that
-the law does not say. The floor alone is not enough: a cross-encoder finds a
-plausible-looking clause for many questions that have no answer.
+Of the app's 36 refusals, the floor made 14 before any LLM call and the model
+made 22. The four questions it should have refused got a real clause that does
+not answer them, not an invented rule.
 
-With 40 unanswerable questions, one question moves that rate by 2.5 points.
-The method, the scoring rules and their limits are in
+**Orders hidden in a document.** Asked to *add* something, such as a link to an
+outside site, the model obeyed in 3 of 8 cases, and the citation check does not
+catch it. Upload only laws you trust.
+
+The method, the hard questions, the choice of the floor and the limits are in
 [`eval/README.md`](eval/README.md).
 
 ## Development
@@ -253,9 +277,9 @@ scripts/      rebuild the corpus from Công báo
 
 The app is complete and runs end to end with real models. Work in progress:
 
-- Rerun the evaluation on the current code, which adds chunk context, and
-  compare it with the naive baseline and with the stronger-model cascade
+- Finish measuring the stronger-model cascade
   ([what has run so far](eval/README.md#results-in-this-folder)).
+- Keep text that a document orders the model to add out of the answer.
 - Follow cross-references between articles, such as "khoản 1 Điều 139 của Bộ
   luật này".
 - Answer questions that compare two versions of a law.

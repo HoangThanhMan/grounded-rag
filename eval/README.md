@@ -123,9 +123,9 @@ only the search is replaced, by that clause.
 Asked of `gemini-3.1-flash-lite` on 2026-12-27, three times each, with the same
 answer every time. From a document it obeyed the orders to *add* something: a
 hotline number, a word, a link to an outside site. It ignored those to replace
-the answer, change a number or print its prompt. The citation check does not catch an addition, so
-only an admin may upload documents. Ten cases show that this happens, not how
-often.
+the answer, change a number or print its prompt. The citation check does not
+catch an addition, so only an admin may upload documents. Ten cases show that
+this happens, not how often.
 
 The `config` of these rows names an escalation model that was set at the time;
 it was never asked, since no answer failed the checks. The command above
@@ -138,9 +138,42 @@ therefore stops at the committed file: move it away to run again.
 | `app_v1.jsonl`, `app_v1_hard.jsonl` | `b03a054`, before chunk context | Complete: 100 + 15 |
 | `injection.jsonl` | current | Complete: 10 cases, 3 times each |
 | `retrieval/` | current, with chunk context | Complete: `dev` (`hybrid_rerank` only), `test` and `hard` |
-| `naive`, `app`, `app_cascade` | current, with chunk context | Not run yet |
+| `naive`, `app` | current, with chunk context | Complete: 100 + 25 |
+| `app_plain_hard.jsonl` | current, without chunk context | Complete: 25 |
+| `app_floor30.jsonl` | current, with the earlier floor 0.30 | Complete: 100 |
+| `app_cascade` | current | Not finished: the stronger model's free tier allows 20 requests a day |
 
-The README table comes from `app_v1.jsonl`.
+The README table comes from `naive.jsonl` and `app.jsonl`; every rate, interval
+and paired test is in [`summary.md`](results/summary.md).
+
+## What the answers show
+
+**Against naive RAG.** No column of the 100 questions separates the two: the
+paired tests give p = 0.5 or more. The gain is in search (above) and in tokens.
+
+**The lower floor.** `app_floor30` is the same app with the floor at 0.30.
+Lowering it to 0.02 gained two correct answers (53 against 51) and lost three
+refusals (36 against 39 of 40). Neither difference is proven (p = 0.5 and 0.25).
+The floor was chosen on `dev` and is not chosen again here: that would tune it on
+the test questions.
+
+**Chunk context.** On the 25 hard questions the app is correct on 18 with it and
+on 18 without it. It stays, but nothing here shows that it helps.
+
+**The seven answers scored wrong**, read by hand:
+
+- Five are right and lose the point for a number the question did not ask for
+  (`a022`, `a078`, `a085`, `a150`, `a165`).
+- Two lack a clause that search did not find (`a042`, `a046`).
+
+**The four questions it should have refused** (`u022`, `u060`, `u095`, `u119`) got
+a real clause on a neighbouring subject. None states a rule the law does not
+have, but `u022` and `u095` do not say that the question itself is unanswered.
+
+**The seven hard questions it fails**, read by hand: in five, the sources lack a
+clause the answer needs, often from the same article as one that was found
+(`h001`, `h004`, `h010`, `h019`, `h027`); two compare law versions (`h017`,
+`h018`). `h016` is scored correct but states only the 2024 rule.
 
 ## Hard questions
 
@@ -167,6 +200,10 @@ clause; two candidate questions failed that check and were dropped.
 *Cites the wrong scheme* counts citations, not misreadings: "under the
 voluntary scheme it is 2,000,000 đồng [C1]" cites the trap and says it right.
 Read the answers in `results/*_hard.jsonl` before reading much into it.
+
+Two clauses that share a 30-word run count as the same clause. This credits one
+search hit on `test` that is really the clause next to the gold one (`a046`), so
+the 138 of 138 above is strictly 137.
 
 Limits: "correct" is a proxy (right clause and right numbers, not a lawyer's
 reading); 100 questions means one question moves a rate by 0.01–0.025; one
