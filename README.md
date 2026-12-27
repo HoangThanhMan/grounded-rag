@@ -193,7 +193,7 @@ Settings come from `.env`. All of them are listed with defaults in
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model that answers |
 | `LLM_FALLBACKS`, `LLM_ESCALATION` | Backup models, and a stronger model for a second try |
 | `ADMIN_API_KEY` | Enables document upload and delete |
-| `RETRIEVAL_MIN_SCORE` | The rerank score below which the app refuses (default `0.30`) |
+| `RETRIEVAL_MIN_SCORE` | The rerank score below which the app refuses (default `0.02`) |
 | `RATE_LIMIT_PER_MINUTE` | Questions per client per minute (default `20`) |
 | `POSTGRES_PASSWORD` | Set it before the first start |
 

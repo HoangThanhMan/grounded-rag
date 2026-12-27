@@ -68,6 +68,19 @@ was seen:
 3. Replace the current 0.30 only if that stops at least two more of them, or if
    0.30 itself breaks rule 1.
 
+Outcome, on 2026-12-28: 0.30 broke rule 1, so the floor is now **0.02**.
+
+| Floor | Stops, law silent | Stops, answerable |
+|---|---|---|
+| 0.30 | 12 of 18 | 3 of 42 |
+| 0.02 | 5 of 18 | 1 of 42 |
+
+The three questions 0.30 stopped are asked in everyday words ("đặt cọc", "phạt
+tiền khi đi làm muộn"). Search had found the right clause each time, but the
+reranker scored it under 0.13. The price of the lower floor is that more
+questions the law is silent on now reach the LLM, which has to refuse them
+itself.
+
 ## Orders hidden in documents
 
 ```bash

@@ -11,7 +11,7 @@ def test_the_app_retrieves_with_the_legal_defaults():
         top_k_sparse=20,
         rerank_candidates=20,
         top_n=5,
-        min_score=0.30,
+        min_score=0.02,
     )
 
 

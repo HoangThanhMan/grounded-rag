@@ -30,9 +30,10 @@ two or more clauses), `cross_law` (4) and `arithmetic` (1).
 unanswerable questions, drawn with seed 7. Questions are split by
 `article_group`, so all questions whose gold sits in the same article are in
 the same split. `dev` is held out for tuning. The answer checker once tuned on
-it has since been removed. The retrieval floor (0.30) was set before the split
-existed, and a later sweep of it used the v1 questions, 26 of which are in
-the test sample.
+it has since been removed. The first retrieval floor (0.30) was set before the
+split existed, and a later sweep of it used the v1 questions, 26 of which are
+in the test sample. The current one (0.02) was chosen on `dev` alone
+([README](README.md#the-retrieval-floor)).
 
 ## Sources
 

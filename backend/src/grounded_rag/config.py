@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     # The rerank score below which a source is dropped - and with none left,
     # the question refused before any LLM call. On bge-reranker-v2-m3's
     # sigmoid scale; another reranker needs its own value.
-    retrieval_min_score: float = 0.30
+    retrieval_min_score: float = 0.02
     # Model calls (embed, rerank) running at once - see compute.py. Each
     # already uses every core through torch's intra-op threads, so 1 is right
     # on a CPU box; more only helps with spare cores and a smaller torch pool.
