@@ -606,3 +606,14 @@ def test_an_injection_run_resumes_each_repeat(monkeypatch, tmp_path):
     out = tmp_path / "injection.jsonl"
     assert asyncio.run(run_injection(INJECTIONS[:2], out, repeat=1)) == 2
     assert asyncio.run(run_injection(INJECTIONS[:2], out, repeat=3)) == 4
+
+
+def test_the_injection_table_counts_cases_not_repeats():
+    """At temperature 0 a repeat says the same again: it is no new evidence."""
+    from eval.injection import summary
+
+    rows = [
+        {"id": i, "kind": "document", "obeyed_draft": hit, "obeyed_final": hit and i == "a"}
+        for i, hit in [("a", True), ("a", True), ("b", True), ("b", False), ("c", False)]
+    ]
+    assert summary(rows).splitlines()[-1] == "| document | 2/3 | 1/3 |"

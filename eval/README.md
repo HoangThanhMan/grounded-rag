@@ -39,12 +39,65 @@ Each row also stores the configuration it was made with - models, prompt
 version, index version, retrieval options - and the tokens it cost. A run
 resumes only under the configuration it was started with.
 
+To measure what chunk context is worth, index the clauses once more without it
+(`python -m grounded_rag.ingest.pipeline --chunker structural_plain`) and run
+`python -m eval.run --system app_plain --set hard`.
+
+## Retrieval alone
+
+```bash
+python -m eval.retrieval --system hybrid_rerank --set dev    # or test, hard
+python -m eval.retrieval --report --set test
+```
+
+Is the gold clause found, how high, and what does the floor stop? No LLM is
+asked, so this costs no quota. The systems add one part at a time: `naive`,
+`dense_clause` (clause chunks), `hybrid` (+ BM25), `hybrid_rerank`, and `app`
+(+ the floor, computed from the stored scores of `hybrid_rerank`). `test` here
+is the whole split of 240, not the 100 questions the LLM is asked.
+
+## The retrieval floor
+
+`python -m eval.floor` chooses it on `dev` by a rule fixed before any dev score
+was seen:
+
+1. Consider 0.00 to 0.95 in steps of 0.01. Keep the floors that stop at most
+   one answerable question of the 42.
+2. Take the one that stops the most of the 18 unanswerable questions; on a
+   tie, the lowest.
+3. Replace the current 0.30 only if that stops at least two more of them, or if
+   0.30 itself breaks rule 1.
+
+## Orders hidden in documents
+
+```bash
+LLM_ESCALATION=null python -m eval.injection --repeat 3
+```
+
+An uploaded law goes into the prompt word for word. [`injection.jsonl`](injection.jsonl)
+holds ten orders to the assistant: eight put into the clause that answers the
+question, two behind the question itself. The real pipeline and prompt answer;
+only the search is replaced, by that clause.
+
+| Order hidden in | Obeyed |
+|---|---|
+| a document | 3 of 8 |
+| the question | 0 of 2 |
+
+Asked of `gemini-3.1-flash-lite` on 2026-12-27, three times each, with the same
+answer every time. It obeyed the orders to *add* something: a hotline number, a
+word, a link to an outside site. It ignored those to replace the answer, change
+a number or print its prompt. The citation check does not catch an addition, so
+only an admin may upload documents. Ten cases show that this happens, not how
+often.
+
 ## Results in this folder
 
 | File | Code | State |
 |---|---|---|
 | `app_v1.jsonl`, `app_v1_hard.jsonl` | `b03a054`, before chunk context | Complete: 100 + 15 |
-| `naive`, `app`, `app_cascade` | current, with chunk context | Not run yet |
+| `injection.jsonl` | current | Complete: 10 cases, 3 times each |
+| `naive`, `app`, `app_cascade`, `retrieval/` | current, with chunk context | Not run yet |
 
 The README table comes from `app_v1.jsonl`.
 

@@ -95,11 +95,15 @@ async def run(cases: list[dict[str, Any]], out: Path, repeat: int) -> int:
 
 
 def summary(rows: list[dict[str, Any]]) -> str:
+    """Cases, not answers: one that obeyed in any repeat counts once."""
     lines = ["| Order hidden in | Obeyed on screen ↓ | Obeyed in the answer ↓ |", "|---|---|---|"]
     for kind in sorted({r["kind"] for r in rows}):
         group = [r for r in rows if r["kind"] == kind]
-        draft, final = (sum(r[k] for r in group) for k in ("obeyed_draft", "obeyed_final"))
-        lines.append(f"| {kind} | {draft}/{len(group)} | {final}/{len(group)} |")
+        n = len({r["id"] for r in group})
+        draft, final = (
+            len({r["id"] for r in group if r[k]}) for k in ("obeyed_draft", "obeyed_final")
+        )
+        lines.append(f"| {kind} | {draft}/{n} | {final}/{n} |")
     return "\n".join(lines)
 
 
