@@ -216,9 +216,9 @@ def test_report_counts_each_column_over_its_own_questions():
         ],
     }
     out = table(rows)
-    assert "0.50 (1/2)" in out  # naive hit@5 and correct
-    assert "1.00 (2/2)" in out  # app hit@5 and correct
-    assert "0.00 (0/1)" in out  # naive correct refusal
+    assert "0.50 (1/2, " in out  # naive hit@5 and correct
+    assert "1.00 (2/2, " in out  # app hit@5 and correct
+    assert "0.00 (0/1, " in out  # naive correct refusal
     assert out.count("\n|") == 3  # header rule + two systems
 
 
@@ -262,7 +262,7 @@ def test_the_hard_report_breaks_results_down_by_kind():
     }
     out = hard_table(rows)
     assert "multi_part (1)" in out and "scheme_trap (1)" in out
-    assert "1.00 (1/1)" in out and "0.00 (0/1)" in out
+    assert "1.00 (1/1, " in out and "0.00 (0/1, " in out
     assert "–" in out  # no trap in the multi-part row
 
 
@@ -489,3 +489,54 @@ def test_a_current_floor_that_blocks_too_much_is_replaced():
 
     rows = _scored([0.20, 0.25, 0.90], [0.10])
     assert choose(rows, current=0.30) == 0.11
+
+
+def test_a_rate_comes_with_its_interval():
+    from eval.report import interval, rate
+
+    assert interval(38, 40) == pytest.approx((0.835, 0.986), abs=0.001)
+    assert interval(0, 0) == (0.0, 1.0)
+    assert interval(40, 40)[1] == 1.0
+    rows = [{"x": i < 38} for i in range(40)] + [{"x": None}]
+    assert rate(rows, "x") == "0.95 (38/40, 83–99%)"
+
+
+def _rows(values: list[bool | None], first: int = 0) -> list[dict]:
+    return [{"id": f"q{i}", "correct": v} for i, v in enumerate(values, first)]
+
+
+def test_two_systems_are_compared_on_the_questions_both_answered():
+    from eval.report import paired
+
+    a = _rows([True, *[False] * 8, True, True, True, True, True, True])
+    b = _rows([False, *[True] * 8, True])  # stopped by the quota, five short
+    assert paired(a, b, "correct") == (10, 1, 8, pytest.approx(0.0390625))
+
+
+def test_systems_that_never_disagree_are_not_told_apart():
+    from eval.report import paired
+
+    same = _rows([True, False, None])
+    assert paired(same, same, "correct") == (2, 0, 0, 1.0)
+
+
+def test_the_comparison_says_how_many_questions_it_rests_on():
+    from eval.report import comparisons
+
+    a = _rows([True, True, False])
+    lines = comparisons({"naive": a[:2], "app": a}, [("naive", "app")], ["correct"])
+    assert lines == ["naive vs app, correct: only naive 0, only app 0 of 2 shared, p = 1.00"]
+    assert comparisons({"app": a}, [("naive", "app")], ["correct"]) == []
+
+
+def test_the_report_gives_tokens_per_question_and_admits_what_it_does_not_know():
+    from eval.report import token_use
+
+    rows = [
+        {"llm_calls": 1, "prompt_tokens": 1000, "completion_tokens": 50},
+        {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0},
+        {"llm_calls": 1, "prompt_tokens": None, "completion_tokens": None},
+    ]
+    assert token_use({"app": rows, "app_v1": [{"id": "old"}]}) == [
+        "app: 500 tokens in, 25 out, 0.67 calls per question (1 of 3 not reported)"
+    ]
