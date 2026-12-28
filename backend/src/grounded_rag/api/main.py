@@ -1,6 +1,6 @@
 """FastAPI entrypoint.
 
-    uvicorn grounded_rag.api.main:app --reload
+uvicorn grounded_rag.api.main:app --reload
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ if settings.cors_origins:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,     # the history cookie
+        allow_credentials=True,  # the history cookie
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=["X-Request-ID", "Retry-After"],

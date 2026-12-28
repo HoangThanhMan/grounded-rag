@@ -22,7 +22,9 @@ class LLMEndpoint(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # "null" is a value: without this, LLM_ESCALATION=null in the environment
+    # is skipped and the one in .env still applies
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_parse_none_str="null")
 
     # mock runs the whole app with no key and no model weights: a canned LLM,
     # a hashing embedder and a lexical reranker. An unknown value is a startup
@@ -38,6 +40,9 @@ class Settings(BaseSettings):
     # Sent as `reasoning_effort` when set ("none", "low", ...). Thinking
     # tokens count against max_tokens.
     llm_reasoning_effort: str = ""
+    # Ask for the token count at the end of a stream (`stream_options`). Off for
+    # a server that answers 400 to it; the tokens of an answer are then unknown.
+    llm_stream_usage: bool = True
     # Asked in order when the model before is unavailable - a spent quota, an
     # overloaded server - but only before the first token reaches the user.
     llm_fallbacks: list[LLMEndpoint] = Field(default_factory=list)
@@ -60,7 +65,7 @@ class Settings(BaseSettings):
     # The rerank score below which a source is dropped - and with none left,
     # the question refused before any LLM call. On bge-reranker-v2-m3's
     # sigmoid scale; another reranker needs its own value.
-    retrieval_min_score: float = 0.30
+    retrieval_min_score: float = 0.02
     # Model calls (embed, rerank) running at once - see compute.py. Each
     # already uses every core through torch's intra-op threads, so 1 is right
     # on a CPU box; more only helps with spare cores and a smaller torch pool.
@@ -93,20 +98,19 @@ class RetrievalOptions(BaseModel):
     evaluation also runs a naive RAG through the same code by switching the
     legal-specific parts off."""
 
-    chunker: Literal["recursive", "structural"] = "structural"
-    hybrid: bool = True             # dense + BM25; false = dense only
+    # structural_plain: the same clauses without their law, chapter and section,
+    # an index of its own that only the evaluation reads
+    chunker: Literal["recursive", "structural", "structural_plain"] = "structural"
+    hybrid: bool = True  # dense + BM25; false = dense only
     rerank: bool = True
     top_k_dense: int = 20
     top_k_sparse: int = 20
-    rerank_candidates: int = 20     # fused list is cut here before the cross-encoder
+    rerank_candidates: int = 20  # fused list is cut here before the cross-encoder
     top_n: int = 5
     # Below this rerank score a source is dropped; no source left means no
-    # LLM call. None = no floor.
-    min_score: float | None = 0.30
-
-
-def retrieval_options() -> RetrievalOptions:
-    return RetrievalOptions(min_score=settings.retrieval_min_score)
+    # LLM call. None = no floor. Defaults to RETRIEVAL_MIN_SCORE, so the app
+    # and the evaluation's "app" system read the same floor.
+    min_score: float | None = Field(default_factory=lambda: settings.retrieval_min_score)
 
 
 settings = Settings()

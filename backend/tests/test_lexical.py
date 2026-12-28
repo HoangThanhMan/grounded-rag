@@ -38,19 +38,23 @@ def test_bm25_ranks_the_matching_clause_first():
 
 def test_sparse_search_returns_only_chunks_sharing_a_term():
     store = InMemoryStore(embedder=HashEmbedder())
-    store.upsert([
-        _chunk(1, "phải báo trước ít nhất 45 ngày"),
-        _chunk(2, "tiền lương tối thiểu vùng"),
-    ])
+    store.upsert(
+        [
+            _chunk(1, "phải báo trước ít nhất 45 ngày"),
+            _chunk(2, "tiền lương tối thiểu vùng"),
+        ]
+    )
     assert _ids(store.sparse_search("báo trước bao lâu", 5)) == {"d:1"}
 
 
 def test_regulations_not_in_force_are_never_retrieved():
     store = InMemoryStore(embedder=HashEmbedder())
-    store.upsert([
-        _chunk(1, "nghỉ hằng năm 12 ngày", expiry_date=date(2021, 1, 1)),
-        _chunk(2, "nghỉ hằng năm 12 ngày làm việc", effective_date=date(2021, 1, 1)),
-    ])
+    store.upsert(
+        [
+            _chunk(1, "nghỉ hằng năm 12 ngày", expiry_date=date(2021, 1, 1)),
+            _chunk(2, "nghỉ hằng năm 12 ngày làm việc", effective_date=date(2021, 1, 1)),
+        ]
+    )
     assert _ids(store.sparse_search("nghỉ hằng năm", 5, as_of=date(2025, 1, 1))) == {"d:2"}
     assert _ids(store.sparse_search("nghỉ hằng năm", 5, as_of=date(2020, 6, 1))) == {"d:1"}
     assert _ids(store.dense_search("nghỉ hằng năm", 5, as_of=date(2025, 1, 1))) == {"d:2"}

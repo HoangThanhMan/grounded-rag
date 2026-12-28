@@ -31,16 +31,16 @@ Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 
 class ChatRequest(BaseModel):
     question: Question
-    conversation_id: str | None = None      # none = start a new conversation
-    as_of: date | None = None               # read the law as of this day; default today
+    conversation_id: str | None = None  # none = start a new conversation
+    as_of: date | None = None  # read the law as of this day; default today
 
 
 class SourceOut(BaseModel):
     """A retrieved clause as the client shows it next to the answer."""
 
-    label: str                  # what the answer cites: "C1"
+    label: str  # what the answer cites: "C1"
     score: float
-    ref: str                    # "bo_luat_lao_dong_2019:Điều 35:1"
+    ref: str  # "bo_luat_lao_dong_2019:Điều 35:1"
     doc_id: str
     doc_title: str | None
     article: str | None
@@ -53,9 +53,16 @@ class SourceOut(BaseModel):
     def of(cls, s: RetrievedChunk) -> SourceOut:
         c = s.chunk
         return cls(
-            label=s.label, score=s.score, ref=c.ref, doc_id=c.doc_id, doc_title=c.doc_title,
-            article=c.article, clause=c.clause, text=c.text,
-            effective_date=c.effective_date, expiry_date=c.expiry_date,
+            label=s.label,
+            score=s.score,
+            ref=c.ref,
+            doc_id=c.doc_id,
+            doc_title=c.doc_title,
+            article=c.article,
+            clause=c.clause,
+            text=c.text,
+            effective_date=c.effective_date,
+            expiry_date=c.expiry_date,
         )
 
 
@@ -75,10 +82,10 @@ class MessageOut(BaseModel):
     abstain_reason: str | None
     sources: list[SourceOut] | None
     citations: list[str] | None
-    feedback: str | None            # "up" | "down" | None
-    model: str | None               # which model wrote an answer
-    escalated: bool | None          # asked again of a stronger model
-    fallback: bool | None           # a stand-in for an unavailable model
+    feedback: str | None  # "up" | "down" | None
+    model: str | None  # which model wrote an answer
+    escalated: bool | None  # asked again of a stronger model
+    fallback: bool | None  # a stand-in for an unavailable model
     created_at: datetime
 
 

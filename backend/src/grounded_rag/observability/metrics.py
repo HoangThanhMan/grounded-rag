@@ -2,7 +2,7 @@
 Without it every function here is a no-op, so no caller has to care.
 
 Scraped from GET /metrics. The questions they answer: which step is slow,
-and how often - and why - the app refuses to answer.
+how often - and why - the app refuses to answer, and what the models cost.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from grounded_rag.types import Answer
+    from grounded_rag.types import Answer, Usage
 
 try:
     from prometheus_client import Counter, Histogram
@@ -34,6 +34,11 @@ if Histogram is not None:
         "Answers a stronger model was asked to redo, by how the second try ended",
         ["status"],
     )
+    TOKENS = Counter(
+        "grounded_rag_llm_tokens_total",
+        "Tokens as the provider counted them; calls it gave no count for are not here",
+        ["model", "kind"],
+    )
 
 
 def enabled() -> bool:
@@ -52,3 +57,10 @@ def observe_answer(answer: Answer) -> None:
     ANSWERS.labels(status=str(answer.status), reason=reason).inc()
     if answer.meta.escalated:
         ESCALATIONS.labels(status=str(answer.status)).inc()
+
+
+def observe_tokens(model: str, usage: Usage | None) -> None:
+    if Counter is None or usage is None:
+        return
+    TOKENS.labels(model=model, kind="prompt").inc(usage.prompt_tokens)
+    TOKENS.labels(model=model, kind="completion").inc(usage.completion_tokens)

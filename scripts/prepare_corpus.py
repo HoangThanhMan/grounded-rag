@@ -7,7 +7,13 @@ Công báo PDFs have a text layer, but it is laid out for print: every line is
 hard-wrapped, and every page repeats a "CÔNG BÁO/Số ..." header and a page
 number - often in the middle of a clause. This script undoes that, then checks
 the result (every article present, clauses numbered 1..n) before writing it.
-Needs the `models` extra (pymupdf).
+Needs the `models` extra (pymupdf). Luật Bảo hiểm xã hội 2014 has no text
+layer in its official scan; it comes from import_law_html.py instead.
+
+The committed data/corpus/ is this script's output. To add a law by hand,
+start the file with YAML front matter (title, number, issued_by,
+effective_date, expiry_date - empty while in force) and keep "Chương <La Mã>",
+"Điều <số>." and "<số>. " at the start of their lines.
 """
 
 from __future__ import annotations
@@ -56,9 +62,9 @@ DOCUMENTS = {
 }
 
 _DROP = [
-    re.compile(r"^CÔNG BÁO/Số\b"),                                # running header
-    re.compile(r"^\d{1,3}$"),                                     # page number
-    re.compile(r"^(Người ký|Email|Cơ quan|Thời gian ký)\s*:"),     # e-signature stamp
+    re.compile(r"^CÔNG BÁO/Số\b"),  # running header
+    re.compile(r"^\d{1,3}$"),  # page number
+    re.compile(r"^(Người ký|Email|Cơ quan|Thời gian ký)\s*:"),  # e-signature stamp
 ]
 HEADING = re.compile(r"^(Chương\s+[IVXLC]+|Mục\s+\d+)\b")
 ARTICLE = re.compile(r"^Điều\s+\d+[a-z]?\.")

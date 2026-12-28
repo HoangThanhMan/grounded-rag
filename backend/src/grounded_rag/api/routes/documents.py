@@ -98,7 +98,7 @@ async def upload_document(
         doc = Document(id=doc_id)
         session.add(doc)
     elif doc.path != str(path):
-        _remove_upload(doc.path)    # same name, other extension: the old file goes
+        _remove_upload(doc.path)  # same name, other extension: the old file goes
     doc.title = title or (meta and meta.title) or Path(name).stem
     doc.number = number or (meta and meta.number) or None
     doc.issued_by = (meta and meta.issued_by) or None

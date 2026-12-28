@@ -21,8 +21,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="grounded-rag-test-"))
 os.environ.update(
     LLM_PROVIDER="mock",
     QDRANT_URL=":memory:",
-    DATABASE_URL=os.environ.get("TEST_DATABASE_URL")
-    or f"sqlite+aiosqlite:///{_TMP / 'test.db'}",
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{_TMP / 'test.db'}",
     UPLOAD_DIR=str(_TMP / "uploads"),
     ADMIN_API_KEY="test",
     AUTO_SEED_DIR="",
@@ -34,12 +33,14 @@ os.environ.update(
 REPO = Path(__file__).resolve().parents[2]
 os.chdir(REPO)
 
+
 @pytest.fixture(scope="session", autouse=True)
 def database():
     from grounded_rag.db.models import Base
     from grounded_rag.db.session import engine
 
     if not os.environ.get("TEST_DATABASE_URL"):
+
         async def create() -> None:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)

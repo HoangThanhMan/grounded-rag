@@ -36,8 +36,11 @@ async def test_openai_compatible_request_and_response():
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen.update(url=str(request.url), auth=request.headers["authorization"],
-                    body=json.loads(request.content))
+        seen.update(
+            url=str(request.url),
+            auth=request.headers["authorization"],
+            body=json.loads(request.content),
+        )
         return httpx.Response(200, json=_reply())
 
     res = await _client(handler, retries=0).complete("sys", "user", max_tokens=64)
@@ -92,11 +95,13 @@ async def test_a_rate_limit_waits_as_long_as_the_server_asks(monkeypatch):
 
     monkeypatch.setattr(llm_client, "_sleep", fake_sleep)
     gemini_429 = {"error": {"code": 429, "details": [{"retryDelay": "17s"}]}}
-    replies = iter([
-        httpx.Response(429, json=gemini_429),
-        httpx.Response(429, headers={"Retry-After": "3"}),
-        httpx.Response(200, json=_reply()),
-    ])
+    replies = iter(
+        [
+            httpx.Response(429, json=gemini_429),
+            httpx.Response(429, headers={"Retry-After": "3"}),
+            httpx.Response(200, json=_reply()),
+        ]
+    )
     await _client(lambda r: next(replies), retries=2).complete("s", "u")
     assert waits == [17.0, 3.0]
 
@@ -208,8 +213,10 @@ async def test_mock_condense_returns_the_question():
     from grounded_rag.generation.prompts import CONDENSE_SYSTEM_PROMPT, build_condense_prompt
     from grounded_rag.types import Turn
 
-    history = [Turn(role="user", content="Nghỉ việc báo trước mấy ngày?"),
-               Turn(role="assistant", content="Ít nhất 45 ngày [C1].")]
+    history = [
+        Turn(role="user", content="Nghỉ việc báo trước mấy ngày?"),
+        Turn(role="assistant", content="Ít nhất 45 ngày [C1]."),
+    ]
     prompt = build_condense_prompt(history, "Còn hợp đồng xác định thời hạn?")
     res = await MockClient().complete(CONDENSE_SYSTEM_PROMPT, prompt)
     assert res.text == "Còn hợp đồng xác định thời hạn?"
@@ -231,8 +238,10 @@ async def test_a_finish_reason_without_done_is_a_finished_stream():
 
 @pytest.mark.asyncio
 async def test_a_stream_cut_at_max_tokens_is_logged(caplog):
-    sse = ('data: {"choices":[{"delta":{"content":"Công dân"},"finish_reason":"length"}]}\n\n'
-           "data: [DONE]\n\n")
+    sse = (
+        'data: {"choices":[{"delta":{"content":"Công dân"},"finish_reason":"length"}]}\n\n'
+        "data: [DONE]\n\n"
+    )
     client = _client(lambda r: httpx.Response(200, text=sse))
     with caplog.at_level("WARNING"):
         _ = [t async for t in client.stream("s", "u")]
@@ -241,8 +250,10 @@ async def test_a_stream_cut_at_max_tokens_is_logged(caplog):
 
 @pytest.mark.asyncio
 async def test_a_stream_reports_how_it_finished():
-    sse = ('data: {"choices":[{"delta":{"content":"Công dân"},"finish_reason":"length"}]}\n\n'
-           "data: [DONE]\n\n")
+    sse = (
+        'data: {"choices":[{"delta":{"content":"Công dân"},"finish_reason":"length"}]}\n\n'
+        "data: [DONE]\n\n"
+    )
     stream = _client(lambda r: httpx.Response(200, text=sse)).stream("s", "u")
     _ = [t async for t in stream]
     assert stream.finish_reason == "length"
@@ -278,8 +289,10 @@ async def test_a_retry_starts_with_a_clean_finish_reason():
     def handler(request):
         calls.append(1)
         if len(calls) == 1:
-            return httpx.Response(200, stream=_Broken(
-                b'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n'))
+            return httpx.Response(
+                200,
+                stream=_Broken(b'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n\n'),
+            )
         return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"A"}}]}\n\n')
 
     with pytest.raises(LLMUnavailable, match="ended before"):
@@ -298,8 +311,9 @@ class _Broken(httpx.AsyncByteStream):
 
 
 def _model(name, handler, retries=0) -> OpenAICompatClient:
-    return OpenAICompatClient(f"http://{name}/v1", "", name,
-                              transport=httpx.MockTransport(handler), retries=retries)
+    return OpenAICompatClient(
+        f"http://{name}/v1", "", name, transport=httpx.MockTransport(handler), retries=retries
+    )
 
 
 def _down(status=503):
@@ -317,8 +331,9 @@ def _streaming(*deltas, finish="stop"):
 async def test_failover_asks_the_next_model_when_one_is_unavailable():
     from grounded_rag.generation.llm_client import FailoverClient
 
-    chain = FailoverClient([_model("cheap", _down(429)),
-                            _model("spare", lambda r: httpx.Response(200, json=_reply()))])
+    chain = FailoverClient(
+        [_model("cheap", _down(429)), _model("spare", lambda r: httpx.Response(200, json=_reply()))]
+    )
     res = await chain.complete("sys", "user")
     assert res.text == "Phải báo trước 45 ngày [C1]."
     assert res.model == "spare"
@@ -365,9 +380,19 @@ async def test_failover_is_unavailable_when_every_model_is():
 
 
 def test_fallbacks_and_escalation_are_read_from_json_in_the_environment(monkeypatch):
-    monkeypatch.setenv("LLM_FALLBACKS", json.dumps([
-        {"base_url": "https://g/v1", "model": "spare", "api_key": "k", "reasoning_effort": "low"},
-    ]))
+    monkeypatch.setenv(
+        "LLM_FALLBACKS",
+        json.dumps(
+            [
+                {
+                    "base_url": "https://g/v1",
+                    "model": "spare",
+                    "api_key": "k",
+                    "reasoning_effort": "low",
+                },
+            ]
+        ),
+    )
     monkeypatch.setenv("LLM_ESCALATION", json.dumps({"base_url": "https://g/v1", "model": "big"}))
     s = Settings(_env_file=None)
     assert (s.llm_fallbacks[0].model, s.llm_fallbacks[0].reasoning_effort) == ("spare", "low")
@@ -382,9 +407,13 @@ def test_only_the_last_model_of_a_chain_waits_out_a_rate_limit(monkeypatch):
     monkeypatch.setattr(llm_client.settings, "llm_provider", "openai")
     monkeypatch.setattr(llm_client.settings, "llm_model", "cheap")
     monkeypatch.setattr(llm_client.settings, "llm_max_retries", 2)
-    monkeypatch.setattr(llm_client.settings, "llm_fallbacks", [
-        LLMEndpoint(base_url="https://g/v1", model="spare", reasoning_effort="low"),
-    ])
+    monkeypatch.setattr(
+        llm_client.settings,
+        "llm_fallbacks",
+        [
+            LLMEndpoint(base_url="https://g/v1", model="spare", reasoning_effort="low"),
+        ],
+    )
     get_llm_client.cache_clear()
     try:
         chain = get_llm_client()
@@ -402,10 +431,71 @@ def test_there_is_no_stronger_model_unless_one_is_configured(monkeypatch):
     get_escalation_client.cache_clear()
     assert get_escalation_client() is None
     monkeypatch.setattr(llm_client.settings, "llm_provider", "openai")
-    monkeypatch.setattr(llm_client.settings, "llm_escalation",
-                        LLMEndpoint(base_url="https://g/v1", model="big"))
+    monkeypatch.setattr(
+        llm_client.settings, "llm_escalation", LLMEndpoint(base_url="https://g/v1", model="big")
+    )
     get_escalation_client.cache_clear()
     try:
         assert get_escalation_client().model == "big"
     finally:
         get_escalation_client.cache_clear()
+
+
+# Some servers put a running count on every chunk, others one total on a last
+# chunk that has no choices.
+USAGE_SSE = (
+    'data: {"choices":[{"delta":{"content":"Xong"},"finish_reason":"stop"}],'
+    '"usage":{"prompt_tokens":900,"completion_tokens":1}}\n\n'
+    'data: {"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":40}}\n\n'
+    "data: [DONE]\n\n"
+)
+
+
+@pytest.mark.asyncio
+async def test_a_stream_reports_its_usage():
+    from grounded_rag.types import Usage
+
+    stream = _client(lambda r: httpx.Response(200, text=USAGE_SSE)).stream("s", "u")
+    assert [t async for t in stream] == ["Xong"]
+    assert stream.usage == Usage(prompt_tokens=900, completion_tokens=40)  # the last, not the sum
+
+
+@pytest.mark.asyncio
+async def test_a_stream_without_usage_says_unknown():
+    stream = _model("m", _streaming("Xong")).stream("s", "u")
+    _ = [t async for t in stream]
+    assert stream.usage is None
+
+
+@pytest.mark.asyncio
+async def test_a_reply_without_usage_says_unknown():
+    reply = {"choices": _reply()["choices"]}
+    res = await _client(lambda r: httpx.Response(200, json=reply)).complete("s", "u")
+    assert res.usage is None
+    assert res.tokens == 0
+
+
+@pytest.mark.asyncio
+async def test_stream_usage_is_asked_for_unless_turned_off(monkeypatch):
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, text=USAGE_SSE)
+
+    _ = [t async for t in _client(handler).stream("s", "u")]
+    monkeypatch.setattr(llm_client.settings, "llm_stream_usage", False)
+    _ = [t async for t in _client(handler).stream("s", "u")]
+    assert bodies[0]["stream_options"] == {"include_usage": True}
+    assert "stream_options" not in bodies[1]
+
+
+@pytest.mark.asyncio
+async def test_failover_passes_on_the_usage_of_the_model_that_answered():
+    from grounded_rag.generation.llm_client import FailoverClient
+    from grounded_rag.types import Usage
+
+    spare = _model("spare", lambda r: httpx.Response(200, text=USAGE_SSE))
+    stream = FailoverClient([_model("cheap", _down()), spare]).stream("s", "u")
+    _ = [t async for t in stream]
+    assert stream.usage == Usage(prompt_tokens=900, completion_tokens=40)

@@ -22,7 +22,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from grounded_rag.compute import run_model
-from grounded_rag.config import RetrievalOptions, retrieval_options, settings
+from grounded_rag.config import RetrievalOptions, settings
 from grounded_rag.generation.citation import finalize
 from grounded_rag.generation.llm_client import (
     LLMClient,
@@ -32,6 +32,7 @@ from grounded_rag.generation.llm_client import (
 )
 from grounded_rag.generation.prompts import (
     CONDENSE_SYSTEM_PROMPT,
+    PROMPT_VERSION,
     SYSTEM_PROMPT,
     build_condense_prompt,
     build_user_prompt,
@@ -46,6 +47,7 @@ from grounded_rag.types import (
     AnswerStatus,
     RetrievedChunk,
     Turn,
+    Usage,
 )
 
 log = logging.getLogger("grounded_rag.service")
@@ -87,8 +89,9 @@ async def answer_stream(
     """`as_of` is the day the law is read on: regulations not in force that
     day are never retrieved. Defaults to today."""
     started = time.perf_counter()
-    options = options or retrieval_options()
+    options = options or RetrievalOptions()
     llm = get_llm_client()
+    spent: list[Usage | None] = []  # one entry per LLM call; None = it did not say
 
     with collect_steps() as steps:
         standalone = question
@@ -101,6 +104,8 @@ async def answer_stream(
                     temperature=0.0,
                     max_tokens=200,
                 )
+                spent.append(res.usage)
+                metrics.observe_tokens(res.model or getattr(llm, "model", ""), res.usage)
                 # an empty rewrite is no reason to lose the question
                 standalone = res.text.strip() or question
 
@@ -120,7 +125,7 @@ async def answer_stream(
             prompt = build_user_prompt(standalone, sources)
             drafts: list[Answer] = []
             with trace("generate"):
-                async for event in _write(llm, prompt, sources, drafts):
+                async for event in _write(llm, prompt, sources, drafts, spent):
                     yield event
             answer = drafts[-1]
             stronger = get_escalation_client()
@@ -130,7 +135,7 @@ async def answer_stream(
                 yield RetryEvent(reason=answer.meta.abstain_reason)
                 try:
                     with trace("escalate"):
-                        async for event in _write(stronger, prompt, sources, drafts):
+                        async for event in _write(stronger, prompt, sources, drafts, spent):
                             yield event
                     answer = drafts[-1]
                     answer.meta.escalated = True
@@ -140,6 +145,9 @@ async def answer_stream(
         answer.standalone_question = standalone
 
     answer.meta.steps = steps
+    answer.meta.llm_calls = len(spent)
+    answer.meta.usage = _total(spent)
+    answer.meta.prompt_version = PROMPT_VERSION
     answer.meta.latency_ms = int((time.perf_counter() - started) * 1000)
     metrics.observe_answer(answer)
     yield DoneEvent(answer=answer)
@@ -165,11 +173,16 @@ def law_today(now: datetime | None = None) -> date:
 
 
 async def _write(
-    llm: LLMClient, prompt: str, sources: list[RetrievedChunk], out: list[Answer]
+    llm: LLMClient,
+    prompt: str,
+    sources: list[RetrievedChunk],
+    out: list[Answer],
+    spent: list[Usage | None],
 ) -> AsyncIterator[TokenEvent]:
     """One model's answer, streamed as it is written; the checked result is
-    appended to `out` once the stream ends."""
+    appended to `out` once the stream ends, and its cost to `spent`."""
     parts: list[str] = []
+    spent.append(None)  # a stream that fails half-way was paid for, amount unknown
     stream = llm.stream(
         SYSTEM_PROMPT, prompt, temperature=settings.temperature, max_tokens=settings.max_tokens
     )
@@ -184,7 +197,19 @@ async def _write(
     first = getattr(llm, "model", "")
     answer.meta.model = getattr(stream, "model", "") or first
     answer.meta.fallback = answer.meta.model != first
+    spent[-1] = getattr(stream, "usage", None)
+    metrics.observe_tokens(answer.meta.model, spent[-1])
     out.append(answer)
+
+
+def _total(spent: list[Usage | None]) -> Usage | None:
+    known = [u for u in spent if u is not None]
+    if len(known) < len(spent):
+        return None
+    return Usage(
+        prompt_tokens=sum(u.prompt_tokens for u in known),
+        completion_tokens=sum(u.completion_tokens for u in known),
+    )
 
 
 def _checked(raw: str, sources: list[RetrievedChunk]) -> Answer:

@@ -29,10 +29,6 @@ def invalid_citations(text: str, valid_labels: list[str]) -> list[str]:
     return [c for c in extract_citations(text) if c not in valid]
 
 
-def label_for(index: int) -> str:
-    return f"C{index + 1}"
-
-
 def finalize(text: str, valid_labels: list[str]) -> tuple[str, list[str]]:
     """The answer with every citation to an unknown label removed, and the
     labels left, in order. No label left means nothing in the answer is tied

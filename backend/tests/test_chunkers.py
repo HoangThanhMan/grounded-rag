@@ -75,7 +75,9 @@ def test_every_piece_of_a_long_list_repeats_the_clause_lead_in():
     chunks = structural_chunk(text, "d", max_chars=300)
     assert len(chunks) > 1
     for c in chunks:
-        assert c.text.startswith("Điều 2. Đối tượng áp dụng\n1. Người lao động thuộc đối tượng bao gồm:\n")
+        assert c.text.startswith(
+            "Điều 2. Đối tượng áp dụng\n1. Người lao động thuộc đối tượng bao gồm:\n"
+        )
         assert len(c.text) <= 300 and c.ref == "d:Điều 2:1"
 
 
@@ -143,12 +145,10 @@ def test_every_clause_knows_the_law_chapter_and_section_it_sits_in():
     # says it is the voluntary scheme's
     mandatory, voluntary, _ = structural_chunk(VOLUNTARY, "bhxh", meta=BHXH)
     assert mandatory.context == (
-        "Luật Bảo hiểm xã hội 2024 › Chương III. Bảo hiểm xã hội bắt buộc"
-        " › Mục 1. Chế độ thai sản"
+        "Luật Bảo hiểm xã hội 2024 › Chương III. Bảo hiểm xã hội bắt buộc › Mục 1. Chế độ thai sản"
     )
     assert voluntary.context == (
-        "Luật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện"
-        " › Mục 1. Trợ cấp thai sản"
+        "Luật Bảo hiểm xã hội 2024 › Chương VI. Bảo hiểm xã hội tự nguyện › Mục 1. Trợ cấp thai sản"
     )
     assert voluntary.text.startswith("Điều 95. Trợ cấp thai sản\n1. ")
 
@@ -179,7 +179,30 @@ def test_naive_chunks_get_no_context():
 
 
 def test_a_capitalised_title_keeps_its_proper_nouns():
-    text = ("Mục 3\nNGƯỜI LAO ĐỘNG VIỆT NAM ĐI LÀM VIỆC Ở NƯỚC NGOÀI\n"
-            "Điều 151. Điều kiện\n1. Có giấy phép lao động.\n")
+    text = (
+        "Mục 3\nNGƯỜI LAO ĐỘNG VIỆT NAM ĐI LÀM VIỆC Ở NƯỚC NGOÀI\n"
+        "Điều 151. Điều kiện\n1. Có giấy phép lao động.\n"
+    )
     assert structural_chunk(text, "d")[0].context == (
-        "Mục 3. Người lao động Việt Nam đi làm việc ở nước ngoài")
+        "Mục 3. Người lao động Việt Nam đi làm việc ở nước ngoài"
+    )
+
+
+def test_plain_structural_chunks_differ_only_in_context():
+    """What the context is worth is measured against the same clauses without it."""
+    from grounded_rag.ingest.chunkers import get_chunker
+
+    meta = DocMeta(title="Bộ luật Lao động 2019")
+    full = get_chunker("structural")(TWO_CHAPTERS, "bo_luat", meta=meta)
+    plain = get_chunker("structural_plain")(TWO_CHAPTERS, "bo_luat", meta=meta)
+    assert [(c.ref, c.text, c.chapter) for c in plain] == [(c.ref, c.text, c.chapter) for c in full]
+    assert all(c.context for c in full) and all(c.context is None for c in plain)
+    assert {c.chunk_id for c in plain}.isdisjoint({c.chunk_id for c in full})
+
+
+def test_the_plain_index_can_be_searched_on_its_own():
+    from grounded_rag.config import RetrievalOptions
+    from grounded_rag.retrieval.store import get_store
+
+    options = RetrievalOptions(chunker="structural_plain")
+    assert get_store(options.chunker) is not get_store("structural")

@@ -52,7 +52,7 @@ class Message(Base):
     conversation_id: Mapped[str] = mapped_column(
         ForeignKey("conversations.id", ondelete="CASCADE"), index=True
     )
-    role: Mapped[str] = mapped_column(String(16))           # user | assistant
+    role: Mapped[str] = mapped_column(String(16))  # user | assistant
     content: Mapped[str] = mapped_column(Text)
     # assistant messages only
     status: Mapped[str | None] = mapped_column(String(16))
@@ -66,6 +66,11 @@ class Message(Base):
     model: Mapped[str | None] = mapped_column(String(128))
     escalated: Mapped[bool | None] = mapped_column(Boolean)
     fallback: Mapped[bool | None] = mapped_column(Boolean)
+    # what it cost over every call made for it; null tokens: the provider did not say
+    llm_calls: Mapped[int | None] = mapped_column(Integer)
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer)
+    prompt_version: Mapped[str | None] = mapped_column(String(12))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
@@ -81,7 +86,7 @@ class Feedback(Base):
     message_id: Mapped[str] = mapped_column(
         ForeignKey("messages.id", ondelete="CASCADE"), unique=True
     )
-    rating: Mapped[str] = mapped_column(String(8))          # up | down
+    rating: Mapped[str] = mapped_column(String(8))  # up | down
     comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -97,12 +102,10 @@ class Document(Base):
     issued_by: Mapped[str | None] = mapped_column(String(200))
     effective_date: Mapped[date | None] = mapped_column(Date)
     expiry_date: Mapped[date | None] = mapped_column(Date)
-    filename: Mapped[str] = mapped_column(String(300))      # as uploaded
-    path: Mapped[str] = mapped_column(String(500))          # where the file is on disk
-    status: Mapped[str] = mapped_column(String(16))         # processing | ready | failed
+    filename: Mapped[str] = mapped_column(String(300))  # as uploaded
+    path: Mapped[str] = mapped_column(String(500))  # where the file is on disk
+    status: Mapped[str] = mapped_column(String(16))  # processing | ready | failed
     chunks: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now, onupdate=now
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
