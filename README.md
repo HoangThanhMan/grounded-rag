@@ -18,7 +18,6 @@ Vietnamese labour-law Q&A that cites the clause behind every answer and refuses 
 - [Configuration](#configuration)
 - [Evaluation](#evaluation)
 - [Development](#development)
-- [Project status](#project-status)
 - [Limitations](#limitations)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
@@ -212,7 +211,7 @@ when the law has no answer, and whether it does either better than a naive RAG
 questions: 60 answerable and 40 that are out of scope, rest on a false premise,
 or ask for a detail the law does not give. Scoring is automatic.
 
-Results on 2026-12-28 with `gemini-3.1-flash-lite`, with 95% intervals:
+Results with `gemini-3.1-flash-lite`, with 95% intervals:
 
 | | Correct answer | Refuses when the law is silent | Refuses an answerable question | Input tokens per question | Median time |
 |---|---|---|---|---|---|
@@ -227,8 +226,9 @@ to search, and the LLM refuses well on its own. What the extra parts do change:
   first in 117, against 101 for naive RAG (p = 0.007). Most of that comes from
   cutting the law by clause.
 - **Tokens.** Clauses are shorter than windows, and some questions stop at the
-  floor, so the LLM reads half as many. At the [listed price](https://ai.google.dev/gemini-api/docs/pricing) on
-  2026-12-28, 1,000 questions cost about $0.33 instead of $0.60.
+  floor, so the LLM reads half as many. At the
+  [listed price](https://ai.google.dev/gemini-api/docs/pricing), 1,000 questions
+  cost about $0.33 instead of $0.60.
 - **Time.** The reranker runs on a laptop CPU and takes most of the 9.4 seconds.
 
 Search step by step, on those 138 questions and the 102 the law is silent on:
@@ -276,23 +276,17 @@ data/corpus/  the three laws, with YAML front matter
 scripts/      rebuild the corpus from Công báo
 ```
 
-## Project status
-
-The app is complete and runs end to end with real models. Work in progress:
-
-- Finish measuring the stronger-model cascade
-  ([what has run so far](eval/README.md#results-in-this-folder)).
-- Keep text that a document orders the model to add out of the answer.
-- Follow cross-references between articles, such as "khoản 1 Điều 139 của Bộ
-  luật này".
-- Answer questions that compare two versions of a law.
-
 ## Limitations
 
 - **Three laws only.** The decrees and circulars that detail them (nghị định,
   thông tư) are not in the library.
 - **Article-level citations for the 2014 law.** The source copy lost its clause
   numbers, so that law is cited by Điều only.
+- **One version of a law at a time.** The app reads the law in force on one day,
+  so it does not reliably compare two versions.
+- **No cross-references.** It does not follow a clause that points to another,
+  such as "khoản 1 Điều 139 của Bộ luật này".
+- **Cascade not measured.** The evaluation above runs without the stronger model.
 - **CPU latency.** An answer takes about 9 seconds on a laptop, most of it
   reranking.
 - **Not legal advice.** This is a lookup tool, and the UI says so.
@@ -309,5 +303,5 @@ The app is complete and runs end to end with real models. Work in progress:
 
 ## License
 
-No license has been chosen yet. Evaluation questions adapted from
+This repository has no license. Evaluation questions adapted from
 TVPL-Retrieval-VN remain under CC-BY-SA-4.0.
