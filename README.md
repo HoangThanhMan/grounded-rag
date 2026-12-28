@@ -45,31 +45,7 @@ The library holds Bộ luật Lao động 2019 and Luật Bảo hiểm xã hội
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    B["Browser<br/>React + TypeScript"]
-    N["nginx<br/>static UI · /api proxy"]
-    subgraph api["api container"]
-        F["FastAPI<br/>routes · rate limit"]
-        P["RAG pipeline"]
-        I["Indexer<br/>background task"]
-        M["bge-m3<br/>bge-reranker-v2-m3"]
-    end
-    PG[("Postgres<br/>history · documents")]
-    Q[("Qdrant<br/>dense + BM25")]
-    L["LLM API<br/>OpenAI-compatible"]
-
-    B -- "HTTPS · SSE" --> N
-    N -- "/api" --> F
-    F --> PG
-    F --> P
-    F -. "upload" .-> I
-    P --> M
-    I --> M
-    P --> L
-    P --> Q
-    I --> Q
-```
+![The browser talks to nginx, which proxies /api to FastAPI. The RAG pipeline uses the local models, Qdrant and an LLM API; the indexer embeds law files into Qdrant; Postgres keeps history and documents](assets/architecture.svg)
 
 | Component | Technology | Role |
 |---|---|---|
@@ -81,17 +57,7 @@ flowchart LR
 
 ### How a question is answered
 
-```mermaid
-flowchart LR
-    Q[Question] --> R["Hybrid search<br/>bge-m3 + BM25<br/>in force on the date"]
-    R --> K["Rerank<br/>top 20 → 5"]
-    K --> T{"Score ≥ floor?"}
-    T -- no --> X["Not found"]
-    T -- yes --> G["LLM streams<br/>a cited answer"]
-    G --> V{"Valid citation?"}
-    V -- yes --> A["Answer + clauses"]
-    V -- no --> X
-```
+![A question goes through hybrid search and a reranker that keeps 5 of 20 clauses. If no score reaches the floor the app says not found; otherwise the LLM streams an answer, shown only if its citation is valid](assets/question-flow.svg)
 
 A follow-up is first rewritten as a standalone question. Dense and BM25 results
 are fused with reciprocal rank fusion, and a cross-encoder keeps the best five.
