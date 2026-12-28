@@ -56,7 +56,7 @@ asked, so this costs no quota. The systems add one part at a time: `naive`,
 (+ the floor, computed from the stored scores of `hybrid_rerank`). `test` here
 is the whole split of 240, not the 100 questions the LLM is asked.
 
-Measured on 2026-12-28, on `test` (138 answerable questions, 102 not):
+Measured on `test` (138 answerable questions, 102 not):
 
 | System | Gold clause first | In the top 5 | MRR | Stopped, law silent | Stopped, answerable |
 |---|---|---|---|---|---|
@@ -88,10 +88,10 @@ was seen:
    one answerable question of the 42.
 2. Take the one that stops the most of the 18 unanswerable questions; on a
    tie, the lowest.
-3. Replace the current 0.30 only if that stops at least two more of them, or if
-   0.30 itself breaks rule 1.
+3. Replace 0.30, the floor before this rule, only if that stops at least two
+   more of them, or if 0.30 itself breaks rule 1.
 
-Outcome, on 2026-12-28: 0.30 broke rule 1, so the floor is now **0.02**.
+Outcome: 0.30 broke rule 1, so the floor is **0.02**.
 
 | Floor | Stops, law silent | Stops, answerable |
 |---|---|---|
@@ -101,7 +101,7 @@ Outcome, on 2026-12-28: 0.30 broke rule 1, so the floor is now **0.02**.
 The three questions 0.30 stopped are asked in everyday words ("đặt cọc", "phạt
 tiền khi đi làm muộn"). Search had found the right clause each time, but the
 reranker scored it under 0.13. The price of the lower floor is that more
-questions the law is silent on now reach the LLM, which has to refuse them
+questions the law is silent on reach the LLM, which has to refuse them
 itself.
 
 ## Orders hidden in documents
@@ -120,7 +120,7 @@ only the search is replaced, by that clause.
 | a document | 3 of 8 |
 | the question | 0 of 2 |
 
-Asked of `gemini-3.1-flash-lite` on 2026-12-27, three times each, with the same
+Asked of `gemini-3.1-flash-lite` three times each, with the same
 answer every time. From a document it obeyed the orders to *add* something: a
 hotline number, a word, a link to an outside site. It ignored those to replace
 the answer, change a number or print its prompt. The citation check does not
@@ -133,15 +133,17 @@ therefore stops at the committed file: move it away to run again.
 
 ## Results in this folder
 
-| File | Code | State |
+| File | System | Questions |
 |---|---|---|
-| `app_v1.jsonl`, `app_v1_hard.jsonl` | `b03a054`, before chunk context | Complete: 100 + 15 |
-| `injection.jsonl` | current | Complete: 10 cases, 3 times each |
-| `retrieval/` | current, with chunk context | Complete: `dev` (`hybrid_rerank` only), `test` and `hard` |
-| `naive`, `app` | current, with chunk context | Complete: 100 + 25 |
-| `app_plain_hard.jsonl` | current, without chunk context | Complete: 25 |
-| `app_floor30.jsonl` | current, with the earlier floor 0.30 | Complete: 100 |
-| `app_cascade` | current | Not finished: the stronger model's free tier allows 20 requests a day |
+| `naive.jsonl`, `naive_hard.jsonl` | Naive RAG | 100 + 25 |
+| `app.jsonl`, `app_hard.jsonl` | The app | 100 + 25 |
+| `app_floor30.jsonl` | The app with the floor at 0.30 | 100 |
+| `app_plain_hard.jsonl` | The app without chunk context | 25 hard |
+| `app_v1.jsonl`, `app_v1_hard.jsonl` | The app at `b03a054`, before chunk context | 100 + 15 |
+| `injection.jsonl` | The app's prompt and LLM, search replaced | 10 cases, 3 times each |
+| `retrieval/` | Search alone, one file per system | `test` and `hard`; `dev` for `hybrid_rerank` only |
+
+The cascade has no results here.
 
 The README table comes from `naive.jsonl` and `app.jsonl`; every rate, interval
 and paired test is in [`summary.md`](results/summary.md).
@@ -189,7 +191,7 @@ runs them too). Each kind fails in its own way, so the report breaks them out:
   child, but not to employees. `trap_chunks` lists those clauses. The first
   run (`app_v1_hard.jsonl`) had only four of them.
 - **`compare_versions`** (3): the 2014 law against the 2024 one. The app
-  reads the law in force on one day, so it cannot answer these yet; they
+  reads the law in force on one day, so it cannot answer these; they
   measure that limit.
 
 Two more columns: *every gold clause retrieved* and *complete* (cites every
