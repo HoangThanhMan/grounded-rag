@@ -1,273 +1,226 @@
 # grounded-rag
 
 [![ci](https://github.com/HoangThanhMan/grounded-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/HoangThanhMan/grounded-rag/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-101a33?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-101a33?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-101a33?logo=react&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-101a33?logo=qdrant&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-101a33?logo=postgresql&logoColor=white)
 
-Vietnamese labour-law Q&A that cites the clause behind every answer and refuses when the law is silent.
+Ask about Vietnamese labour law, and get an answer with the exact clause behind it, or an honest "not found".
 
 ![A question is answered from Điều 35, the citation opens the clause beside it, and a tax question is refused](assets/demo.gif)
 
-*Recorded from the running app in real time on a laptop CPU, with
-`gpt-oss-120b` as the LLM.*
+*Recorded from the running app in real time, on a laptop.*
 
-## Table of contents
+## Contents
 
-- [About](#about)
-- [Architecture](#architecture)
-- [Getting started](#getting-started)
-- [Usage](#usage)
-- [Configuration](#configuration)
-- [Evaluation](#evaluation)
-- [Development](#development)
+- [Why it exists](#why-it-exists)
+- [What you can do](#what-you-can-do)
+- [Try it](#try-it)
+- [How it works](#how-it-works)
+- [How well it works](#how-well-it-works)
+- [Built with](#built-with)
 - [Limitations](#limitations)
-- [Acknowledgements](#acknowledgements)
-- [License](#license)
+- [Sources and license](#sources-and-license)
 
-## About
+## Why it exists
 
-When an answer about the law sounds right but is invented, it does more harm
-than no answer at all. This app answers questions about Vietnamese labour and
-social-insurance law in one of two ways: with an answer tied to the exact
-clause it comes from, or with a plain "not found".
+AI chatbots can sound sure and still be wrong. With the law, an invented rule does more harm than no answer at all.
 
-- **Cited answers.** An answer is shown only if it cites a clause that was
-  retrieved for it. Click a citation and the clause opens with its law and
-  effective date.
-- **Refusal over invention.** If no clause is relevant enough, the LLM is not
-  called at all. The same applies when the answer cites nothing it was given.
-- **The law as of a date.** Only clauses in force on the chosen day are
-  searched, so the 2014 and 2024 Social Insurance Laws never mix.
-- **A complete web app.** Answers stream in, and follow-up questions work. Each
-  browser keeps its own history, with no sign-up, and can rate answers 👍/👎.
-  An admin can upload new laws.
+So this app follows one simple rule: **no source, no answer.** Every answer points to the clause it comes from. If the law
+says nothing about the question, the app says so.
 
-The library holds Bộ luật Lao động 2019 and Luật Bảo hiểm xã hội 2014 and
-2024, split into 1,375 clause-level chunks.
+This approach is called RAG (retrieval-augmented generation): first search trusted documents, then let a language model
+write the answer from what was found.
 
-## Architecture
+## What you can do
+
+- **Ask in Vietnamese**, and ask follow-up questions as in a normal chat.
+- **Check the source.** Click the number in an answer, and the clause opens beside it.
+- **Choose a date.** The law changes. Pick a day, and the app uses the law in force on that day.
+- **Come back later.** Your browser keeps your past questions. You do not need an account.
+- **Rate answers** with 👍 or 👎.
+- **Add laws.** An administrator can upload a new law and watch it being prepared.
+
+The library holds three laws: Bộ luật Lao động 2019 (the Labour Code) and Luật Bảo hiểm xã hội 2014 and 2024 (the Social
+Insurance Laws). Together they make 1,375 searchable pieces.
+
+## Try it
+
+You need [Docker](https://docs.docker.com/get-docker/), about 6 GB of memory and 7 GB of disk space, and a key for a
+language model. Gemini and Groq both have free tiers.
+
+1. Download the project and create your settings file:
+
+   ```bash
+   git clone https://github.com/HoangThanhMan/grounded-rag.git
+   cd grounded-rag
+   cp .env.example .env
+   ```
+
+2. Open `.env` in a text editor. Choose a language model, paste your key, and set an administrator key if you want to
+   upload laws. Every setting is explained in the file.
+
+3. Start the app:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+4. Open http://localhost:8080.
+
+The first start takes a few minutes, because the app downloads its search models and reads the three laws. Without a key
+for a language model you can still look around, but the answers are only samples.
+
+## How it works
 
 ![The browser talks to nginx, which proxies /api to FastAPI. The RAG pipeline uses the local models, Qdrant and an LLM API; the indexer embeds law files into Qdrant; Postgres keeps history and documents](assets/architecture.svg)
 
-| Component | Technology | Role |
-|---|---|---|
-| Web | React, Vite, nginx | Serves the UI and proxies `/api` from the same origin |
-| API | FastAPI, SQLAlchemy (async), Alembic | Streams answers over server-sent events, stores history, indexes uploads |
-| Models | bge-m3, bge-reranker-v2-m3 on CPU | Embedding and reranking, run in a thread pool off the event loop |
-| Storage | Postgres, Qdrant | Conversations and the document library; clause vectors with dates |
-| LLM | Any OpenAI-compatible API | Gemini, Groq, Ollama or vLLM, with optional fallback models |
+Green marks one clause on its way from the law file to the citation, as the ribbon does in the app.
 
-### How a question is answered
+- **Every question** goes through the steps in the middle: understand it, search, keep the best clauses, write an answer,
+  check its source.
+- **The search runs on your own machine.** One model finds clauses with a similar meaning, and a second one sorts them.
+- **The language model** only writes the answer. You choose which one: Gemini, Groq, or one on your own computer.
+
+### Preparing a law
+
+![A law is cut into one chunk per clause; each chunk keeps its law, chapter, article and dates](assets/clause-chunks.svg)
+
+A law is cut where the law itself is divided: one piece per clause (*khoản*). Each piece keeps the name of its law, its
+chapter and its date.
+
+This matters. Điều 95 of the 2024 law pays 2,000,000 đồng for each child, but only to people with *voluntary* insurance.
+Without its chapter, the clause would look like a right of every worker.
+
+### Answering a question
 
 ![A question goes through hybrid search and a reranker that keeps 5 of 20 clauses. If no score reaches the floor the app says not found; otherwise the LLM streams an answer, shown only if its citation is valid](assets/question-flow.svg)
 
-A follow-up is first rewritten as a standalone question. Dense and BM25 results
-are fused with reciprocal rank fusion, and a cross-encoder keeps the best five.
-The whole pipeline is one file,
-[`service.py`](backend/src/grounded_rag/service.py).
+1. **Search** finds 20 clauses, by meaning and by exact words.
+2. **Rerank** compares each one with the question and keeps the best 5.
+3. **Relevant?** If none of them fits, the app stops here and says "not found". The language model is not even asked.
+4. **Draft.** The language model gets the clauses that were found and is told to answer from them only.
+5. **Cited?** If the answer does not point to one of those clauses, it is not accepted.
 
 ### When a model fails
 
-A cheap model answers most questions, and two mechanisms switch to another
-model on their own when it is not enough:
+![If the main model is unavailable a backup answers. If the answer cites nothing, a stronger model tries once more, and if that fails too the app says not found](assets/model-fallback.svg)
 
-- **Failover** (`LLM_FALLBACKS`). The provider is down, out of quota or keeps
-  timing out. The next model in the list is asked, as long as no token has
-  reached the user yet. The answer is labelled *mô hình dự phòng*.
-- **Cascade** (`LLM_ESCALATION`). Retrieval found relevant clauses, but the
-  answer was refused, cited nothing, or was cut off. A stronger model gets the
-  same prompt and the same sources, once. Its answer goes through the same
-  citation check. A question below the retrieval floor is never escalated,
-  because the stronger model would have nothing more to read.
+You can add two kinds of helpers:
 
-In the example below, `gemini-3.1-flash-lite` refused a question comparing the
-2014 and 2024 laws, although Điều 85 was among its sources. The UI drops the
-draft and says it is asking again:
+- **A backup model** steps in when the main one is down or has reached its limit.
+- **A stronger model** gets one try when the right clauses were found but the first answer did not cite any.
+
+The app always tells you when another model wrote the answer.
+
+<details>
+<summary>See an example</summary>
+
+The first model could not answer a question comparing the 2014 and 2024 laws, although the right clause had been found. The
+app drops that draft and says that it is asking again:
 
 ![The first answer had no citation, so the app asks a stronger model](assets/cascade-retry.png)
 
-`gemini-3.5-flash` then answers from Điều 85, khoản 2, and says that the 2014
-rule is not in its sources instead of guessing it. The line under the answer
-names the model and why it was asked:
+The stronger model answers from Điều 85, khoản 2. It also says that it has no source for the 2014 rule, instead of guessing.
+The line under the answer names the model and the reason:
 
 ![The stronger model's answer, citing Điều 85, khoản 2, with the model named under it](assets/cascade-answer.png)
 
-Laws are chunked along their own structure, one chunk per khoản (clause).
-Each chunk carries its law, chapter and section. Without that context,
-Điều 95 of the 2024 law, which pays 2,000,000 đồng per child under *voluntary*
-insurance only, reads like every worker's entitlement.
+</details>
 
-## Getting started
+## How well it works
 
-### Requirements
+The app was compared with a basic RAG that cuts the text into equal pieces and searches by meaning only. Both used the same
+language model and the same 100 test questions: 60 the law answers, and 40 it does not.
 
-- Docker with Compose
-- To use the real models: about 6 GB of RAM and 7 GB of disk
-- An API key for an OpenAI-compatible LLM; Gemini and Groq have free tiers
+| | Basic RAG | This app |
+|---|--:|--:|
+| Correct answers | 52 of 60 | 53 of 60 |
+| Says "not found" when the law is silent | 38 of 40 | 36 of 40 |
+| Says "not found" by mistake | 0 of 60 | 0 of 60 |
+| Text the model has to read per question | 2,064 tokens | 986 tokens |
+| Cost of 1,000 questions | about $0.60 | about $0.33 |
+| Usual time per answer | 1.1 seconds | 9.4 seconds |
 
-### Run with Docker
+What this means:
 
-```bash
-git clone https://github.com/HoangThanhMan/grounded-rag.git
-cd grounded-rag
-cp .env.example .env    # uncomment one LLM preset and set ADMIN_API_KEY
-docker compose up --build -d
-```
+- **The answers are equally good.** The differences in the first two rows are too small to mean anything. Three laws are a
+  small library, and the language model already refuses well on its own.
+- **The search is better.** The right clause comes first for 117 of 138 questions, against 101 for the basic version. Most of
+  this comes from cutting the law by clause.
+- **It costs about half**, because the model reads less.
+- **It is slower**, because sorting the clauses runs on a laptop processor.
+- **When it should refuse and does not**, it has quoted a real clause that does not fit the question. In these tests it did
+  not invent a rule.
 
-Open http://localhost:8080. The first start downloads the models and indexes
-the three laws, which takes a few minutes on CPU. Follow it with
-`docker compose logs -f api`.
+<details>
+<summary>What each search step adds</summary>
 
-Without an LLM key the app runs in mock mode: every page works, but the
-answers are canned. This is enough to look around the UI.
+Measured on 138 questions the law answers and 102 it does not:
 
-## Usage
+| Search | Right clause comes first | Right clause in the best 5 | Stopped before asking the model, law silent |
+|---|--:|--:|--:|
+| Basic RAG | 101 | 133 | 0 |
+| Cutting by clause | 113 | 133 | 0 |
+| + search by exact words | 117 | 134 | 0 |
+| + sorting the results | 117 | 138 | 0 |
+| + stopping when nothing fits (this app) | 117 | 136 | 35 |
 
-- **Ask.** Type a question in Vietnamese. Pick a date to read the law as of
-  that day.
-- **Check the source.** Click a citation number to open the clause beside the
-  answer.
-- **Manage documents.** On the *Văn bản* page, enter the admin key to upload a
-  `.md` or `.pdf` law and watch it being indexed.
+</details>
 
-The same works over HTTP:
+The [evaluation report](eval/README.md) explains the questions, the method and the uncertainty of these numbers.
 
-```bash
-curl -N -c jar -b jar localhost:8080/api/chat \
-  -H 'content-type: application/json' \
-  -d '{"question": "Nghỉ việc phải báo trước bao nhiêu ngày?"}'
-```
+## Built with
 
-The response is a stream of events: `meta`, then `sources`, then `token`
-repeated, then `done` (or `error`). A `retry` event means the cascade started
-over with the stronger model, and the tokens before it should be discarded.
-The cookie jar keeps the conversation for follow-up questions.
-
-| Endpoint | Description |
+| Part | Technology |
 |---|---|
-| `POST /api/chat` | Ask a question; server-sent events |
-| `GET /api/conversations`, `GET · DELETE /api/conversations/{id}` | This browser's history |
-| `PUT /api/messages/{id}/feedback` | Rate an answer up or down |
-| `GET /api/documents`, `POST · DELETE` (admin) | The law library |
-| `GET /healthz`, `GET /readyz` | Liveness and readiness |
+| Website | React, Vite, nginx |
+| Server | Python, FastAPI |
+| Search | Qdrant, with the bge-m3 and bge-reranker-v2-m3 models |
+| Conversations and documents | PostgreSQL |
+| Language model | Gemini, Groq, Ollama, vLLM or any service that works like OpenAI's |
 
-Interactive API docs: http://localhost:8000/docs.
-
-## Configuration
-
-Settings come from `.env`. All of them are listed with defaults in
-[`.env.example`](.env.example). The ones you are most likely to change:
-
-| Variable | Purpose |
-|---|---|
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model that answers |
-| `LLM_FALLBACKS`, `LLM_ESCALATION` | Backup models, and a stronger model for a second try |
-| `ADMIN_API_KEY` | Enables document upload and delete |
-| `RETRIEVAL_MIN_SCORE` | The rerank score below which the app refuses (default `0.02`) |
-| `RATE_LIMIT_PER_MINUTE` | Questions per client per minute (default `20`) |
-| `POSTGRES_PASSWORD` | Set it before the first start |
-
-For a public deployment, also put TLS in front of port 8080 and set
-`COOKIE_SECURE=true`. If the proxy runs on the same host, set `WEB_BIND` and
-`REAL_IP_FROM` as described in `.env.example`.
-
-## Evaluation
-
-The evaluation asks whether the app cites the right clause, whether it refuses
-when the law has no answer, and whether it does either better than a naive RAG
-(fixed-size chunks, dense search) with the same prompt and LLM. It uses 100 test
-questions: 60 answerable and 40 that are out of scope, rest on a false premise,
-or ask for a detail the law does not give. Scoring is automatic.
-
-Results with `gemini-3.1-flash-lite`, with 95% intervals:
-
-| | Correct answer | Refuses when the law is silent | Refuses an answerable question | Input tokens per question | Median time |
-|---|---|---|---|---|---|
-| Naive RAG | 52/60 (76–93%) | 38/40 (83–99%) | 0/60 | 2,064 | 1.1 s |
-| This app | 53/60 (78–94%) | 36/40 (77–96%) | 0/60 | 986 | 9.4 s |
-
-**On whole answers the two cannot be told apart** (paired test, p = 1.0 for
-correct answers and 0.5 for refusals). Three small, fairly regular laws are easy
-to search, and the LLM refuses well on its own. What the extra parts do change:
-
-- **Search.** On all 138 answerable test questions, the right clause comes
-  first in 117, against 101 for naive RAG (p = 0.007). Most of that comes from
-  cutting the law by clause.
-- **Tokens.** Clauses are shorter than windows, and some questions stop at the
-  floor, so the LLM reads half as many. At the
-  [listed price](https://ai.google.dev/gemini-api/docs/pricing), 1,000 questions
-  cost about $0.33 instead of $0.60.
-- **Time.** The reranker runs on a laptop CPU and takes most of the 9.4 seconds.
-
-Search step by step, on those 138 questions and the 102 the law is silent on:
-
-| | Right clause first | In the top 5 | Refused before the LLM, law silent |
-|---|---|---|---|
-| Naive RAG | 101 | 133 | 0 |
-| Clause chunks | 113 | 133 | 0 |
-| + BM25 | 117 | 134 | 0 |
-| + reranker | 117 | 138 | 0 |
-| + floor (the app) | 117 | 136 | 35 |
-
-Of the app's 36 refusals, the floor made 14 before any LLM call and the model
-made 22. The four questions it should have refused got a real clause that does
-not answer them, not an invented rule.
-
-**Orders hidden in a document.** Asked to *add* something, such as a link to an
-outside site, the model obeyed in 3 of 8 cases, and the citation check does not
-catch it. Upload only laws you trust.
-
-The method, the hard questions, the choice of the floor and the limits are in
-[`eval/README.md`](eval/README.md).
-
-## Development
+<details>
+<summary>For developers</summary>
 
 ```bash
-make install                 # backend with models, frontend packages
-docker compose up -d qdrant
-make dev-api                 # API on :8000 with reload (SQLite)
-make dev-web                 # UI on :5173, proxying /api
-make test                    # backend and frontend tests
-make lint                    # ruff check and format check, TypeScript typecheck
-make fmt                     # format the Python code
+make install                     # everything the server and the website need
+docker compose up -d qdrant      # the search database
+make dev-api                     # the server on http://localhost:8000
+make dev-web                     # the website on http://localhost:5173
+make test                        # all tests
+make lint                        # style and type checks
 ```
 
-The tests run on the mock provider: no API key, no model weights, no network.
-CI runs the linters, the backend tests on both SQLite and Postgres, and the
-frontend typecheck, tests and build.
+The tests need no key, no models and no network. While the server is running, http://localhost:8000/docs describes how
+other programs can use it.
 
-```
-backend/      FastAPI app, Alembic migrations, tests
-frontend/     React app, nginx config
-eval/         questions, runner, scoring, results
-data/corpus/  the three laws, with YAML front matter
-scripts/      rebuild the corpus from Công báo
-```
+Before you put the app on the internet, add HTTPS in front of it, turn on secure cookies and set your own database password.
+The comments in `.env.example` show how.
+
+</details>
 
 ## Limitations
 
-- **Three laws only.** The decrees and circulars that detail them (nghị định,
-  thông tư) are not in the library.
-- **Article-level citations for the 2014 law.** The source copy lost its clause
-  numbers, so that law is cited by Điều only.
-- **One version of a law at a time.** The app reads the law in force on one day,
-  so it does not reliably compare two versions.
-- **No cross-references.** It does not follow a clause that points to another,
-  such as "khoản 1 Điều 139 của Bộ luật này".
-- **Cascade not measured.** The evaluation above runs without the stronger model.
-- **CPU latency.** An answer takes about 9 seconds on a laptop, most of it
-  reranking.
-- **Not legal advice.** This is a lookup tool, and the UI says so.
+- **Three laws only.** The decrees and circulars that explain them in detail are not included.
+- **The 2014 law is cited by article**, not by clause, because the clause numbers are missing from the source copy.
+- **One date at a time.** It does not reliably compare an old law with a new one.
+- **It does not follow references.** When a clause points to another clause, the app does not look that one up.
+- **The stronger model was not part of the test** above.
+- **About 9 seconds per answer** on a laptop.
+- **Upload only laws you trust.** If a document contains hidden instructions, the model may follow them. It did in 3 of 8
+  tests.
+- **This is not legal advice.** Always compare the answer with the original text.
 
-## Acknowledgements
+## Sources and license
 
-- Legal texts come from the official gazette (Công báo). The 2014 Social
-  Insurance Law comes from a third-party copy, checked against the gazette
-  scan where noted in its front matter.
-- Some evaluation questions are adapted from
-  [TVPL-Retrieval-VN](https://huggingface.co/datasets/GreenNode/TVPL-Retrieval-VN)
-  (CC-BY-SA-4.0) and from the Zalo AI Legal Text Retrieval dataset (MIT). See
-  [`eval/LABELING.md`](eval/LABELING.md).
+The laws come from the official gazette (Công báo). The 2014 law comes from a third-party copy that was checked against the
+gazette in places.
 
-## License
+Some test questions are adapted from
+[TVPL-Retrieval-VN](https://huggingface.co/datasets/GreenNode/TVPL-Retrieval-VN) (CC-BY-SA-4.0) and from the Zalo AI Legal
+Text Retrieval dataset (MIT). The former remain under CC-BY-SA-4.0.
 
-This repository has no license. Evaluation questions adapted from
-TVPL-Retrieval-VN remain under CC-BY-SA-4.0.
+This repository has no license.
